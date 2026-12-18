@@ -31,6 +31,41 @@ export function isMobileDevice(): boolean {
   return !!window.matchMedia?.("(pointer: coarse)")?.matches;
 }
 
+let gpuRendererCache: string | null = null;
+
+/** Unmasked WebGL renderer string ("" when the browser hides it). */
+export function gpuRendererString(): string {
+  if (gpuRendererCache != null) return gpuRendererCache;
+  gpuRendererCache = "";
+  if (typeof document === "undefined") return gpuRendererCache;
+  try {
+    const canvas = document.createElement("canvas");
+    const gl = (canvas.getContext("webgl2") ?? canvas.getContext("webgl")) as WebGLRenderingContext | null;
+    if (gl) {
+      const ext = gl.getExtension("WEBGL_debug_renderer_info");
+      gpuRendererCache = String(
+        (ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) ?? ""
+      );
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
+    }
+  } catch {
+    /* blocked / no WebGL */
+  }
+  return gpuRendererCache;
+}
+
+/**
+ * Integrated / software GPUs (Intel UHD/Iris, phone chips) can't afford PBR + shadows per pixel.
+ * Browsers on dual-GPU laptops often pick the Intel chip regardless of powerPreference.
+ */
+export function isWeakGpu(): boolean {
+  if (isMobileDevice()) return true;
+  const r = gpuRendererString();
+  if (!r) return false;
+  if (/\bArc\b/i.test(r)) return false;
+  return /intel|mali|adreno|powervr|videocore|swiftshader|llvmpipe|basic render|software/i.test(r);
+}
+
 /** @deprecated use isMobileDevice — kept for call sites. */
 export function isMobileCoarse(): boolean {
   return isMobileDevice();
@@ -129,6 +164,8 @@ export type GraphicsProfile = {
   decorExitScale: number;
   /** Sticky leave multiplier for mobs. */
   mobExitScale: number;
+  /** Lambert scenery + plain ground (no PBR / normal maps) — weak GPUs on Low. */
+  liteMaterials: boolean;
 };
 
 let livePref: GraphicsQuality = readLsQuality() ?? "auto";
@@ -184,23 +221,25 @@ export function graphicsProfile(pref: GraphicsQuality = livePref): GraphicsProfi
 
   if (tier === "low") {
     // Keep weather FX visible — thinned counts (particleScale + caps), not hard-disabled.
-    // Desktop Low keeps sharp AA + native-ish DPI + crisp 1024 shadows; phones stay lean for heat/FPS.
+    // Desktop Low keeps sharp AA + native-ish DPI + crisp 1024 shadows; phones and integrated
+    // GPUs get the pre-shadow-upgrade path (no shadows/PBR) at full sharpness.
+    const lite = mobile || isWeakGpu();
     return {
       tier,
-      antialias: !mobile,
+      antialias: !lite,
       powerPreference: mobile ? "low-power" : "high-performance",
-      worldDpr: mobile ? 1 : Math.min(dpr, 1.35),
-      overlayDpr: mobile ? 1 : Math.min(dpr, 1.5),
+      worldDpr: lite ? 1 : Math.min(dpr, 1.35),
+      overlayDpr: lite ? 1 : Math.min(dpr, 1.5),
       drawDistScale: mobile ? 0.82 : 0.92,
       cameraFarScale: mobile ? 0.85 : 0.95,
       fogFarScale: 1,
-      particleScale: mobile ? 0.4 : 0.55,
+      particleScale: mobile ? 0.4 : lite ? 0.25 : 0.55,
       ambientOrbBudget: mobile ? 1 : 2,
       presenceMs: mobile ? 2000 : 1800,
       hudMs: mobile ? 1600 : 1400,
       minimapMs: mobile ? 480 : 400,
       chatPollMs: mobile ? 8000 : 12_000,
-      shadowMapEnabled: !mobile,
+      shadowMapEnabled: !lite,
       shadowMapSize: 1024,
       maxFps,
       remoteCap: mobile ? 1 : 2,
@@ -211,6 +250,7 @@ export function graphicsProfile(pref: GraphicsQuality = livePref): GraphicsProfi
       maxPointLights: mobile ? 2 : 3,
       decorExitScale: mobile ? 2.2 : 2.8,
       mobExitScale: mobile ? 2.0 : 2.4,
+      liteMaterials: lite,
     };
   }
 
@@ -240,5 +280,6 @@ export function graphicsProfile(pref: GraphicsQuality = livePref): GraphicsProfi
     maxPointLights: mobile ? 3 : 6,
     decorExitScale: mobile ? 2.2 : 2.8,
     mobExitScale: mobile ? 2.0 : 2.4,
+    liteMaterials: false,
   };
 }

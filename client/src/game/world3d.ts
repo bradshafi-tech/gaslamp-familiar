@@ -1122,14 +1122,17 @@ export class World3D {
     groundNormal.minFilter = THREE.LinearMipmapLinearFilter;
     groundNormal.generateMipmaps = true;
     groundNormal.anisotropy = aniso;
-    const groundMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: groundMap,
-      normalMap: groundNormal,
-      normalScale: new THREE.Vector2(0.85, 0.85),
-      roughness: 0.92,
-      metalness: 0,
-    });
+    // Ground fills most of the screen — integrated GPUs get Lambert without the normal map.
+    const groundMat = gq.liteMaterials
+      ? new THREE.MeshLambertMaterial({ color: 0xffffff, map: groundMap })
+      : new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          map: groundMap,
+          normalMap: groundNormal,
+          normalScale: new THREE.Vector2(0.85, 0.85),
+          roughness: 0.92,
+          metalness: 0,
+        });
     this.ground = new THREE.Mesh(groundGeo, groundMat);
     this.ground.rotation.x = -Math.PI / 2;
     this.ground.position.set(
@@ -9389,6 +9392,10 @@ export class World3D {
         tex.generateMipmaps = true;
         tex.anisotropy = aniso;
         const mat = this.ground.material as THREE.MeshStandardMaterial;
+        if (!mat.isMeshStandardMaterial) {
+          tex.dispose();
+          return;
+        }
         const old = mat.normalMap;
         mat.normalMap = tex;
         mat.normalScale?.set(0.95, 0.95);

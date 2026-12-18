@@ -382,8 +382,9 @@ export function mountPropClone(host: THREE.Object3D, packed: Packed, opts?: Prop
   }
 
   if (low) {
-    // Keep Standard materials (real 3D shading + maps). Only strip PointLights.
+    // Keep Standard materials (real 3D shading + maps) unless the GPU is integrated. Strip PointLights.
     killPropPointLights(model);
+    if (graphicsProfile().liteMaterials) downgradePropMaterials(model, "lambert");
   }
 
   if (pKey) preparedCache.set(pKey, model.clone(true));
@@ -404,7 +405,11 @@ function killPropPointLights(root: THREE.Object3D) {
  * Hub smoothness: MeshStandard × hundreds of trees is why this feels worse than OSRS.
  * Lambert keeps cheap lighting; Basic is even cheaper for unlit fill.
  */
+/** Source material → downgraded copy, so clones keep sharing one program/material each. */
+const downgradedMats = { lambert: new WeakMap<THREE.Material, THREE.Material>(), basic: new WeakMap<THREE.Material, THREE.Material>() };
+
 function downgradePropMaterials(root: THREE.Object3D, mode: "lambert" | "basic") {
+  const cache = downgradedMats[mode];
   root.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh || !mesh.material) return;
@@ -414,6 +419,8 @@ function downgradePropMaterials(root: THREE.Object3D, mode: "lambert" | "basic")
     const convert = (mat: THREE.Material): THREE.Material => {
       if ((mat as THREE.MeshBasicMaterial).isMeshBasicMaterial) return mat;
       if (mode === "lambert" && (mat as THREE.MeshLambertMaterial).isMeshLambertMaterial) return mat;
+      const hit = cache.get(mat);
+      if (hit) return hit;
       const src = mat as THREE.MeshStandardMaterial;
       const color = src.color?.clone?.() ?? new THREE.Color(0xffffff);
       const map = src.map ?? null;
@@ -434,13 +441,17 @@ function downgradePropMaterials(root: THREE.Object3D, mode: "lambert" | "basic")
               color,
               map,
               vertexColors,
+              emissive: src.emissive?.clone?.() ?? new THREE.Color(0x000000),
+              emissiveMap: src.emissiveMap ?? null,
+              emissiveIntensity: src.emissiveIntensity ?? 1,
               transparent: !!src.transparent,
               opacity: src.opacity ?? 1,
               side: src.side ?? THREE.FrontSide,
               alphaTest: src.alphaTest ?? 0,
               fog: src.fog !== false,
             });
-      mat.dispose();
+      next.name = src.name;
+      cache.set(mat, next);
       return next;
     };
     mesh.material = Array.isArray(mesh.material) ? mesh.material.map(convert) : convert(mesh.material);
