@@ -184,13 +184,13 @@ export function graphicsProfile(pref: GraphicsQuality = livePref): GraphicsProfi
 
   if (tier === "low") {
     // Keep weather FX visible — thinned counts (particleScale + caps), not hard-disabled.
-    // Desktop Low still gets a small shadow map; phones stay shadow-off for heat/FPS.
+    // Desktop Low keeps sharp AA + native-ish DPI + crisp 1024 shadows; phones stay lean for heat/FPS.
     return {
       tier,
-      antialias: false,
+      antialias: !mobile,
       powerPreference: mobile ? "low-power" : "high-performance",
-      worldDpr: 1,
-      overlayDpr: 1,
+      worldDpr: mobile ? 1 : Math.min(dpr, 1.35),
+      overlayDpr: mobile ? 1 : Math.min(dpr, 1.5),
       drawDistScale: mobile ? 0.82 : 0.92,
       cameraFarScale: mobile ? 0.85 : 0.95,
       fogFarScale: 1,
@@ -201,7 +201,7 @@ export function graphicsProfile(pref: GraphicsQuality = livePref): GraphicsProfi
       minimapMs: mobile ? 480 : 400,
       chatPollMs: mobile ? 8000 : 12_000,
       shadowMapEnabled: !mobile,
-      shadowMapSize: 512,
+      shadowMapSize: 1024,
       maxFps,
       remoteCap: mobile ? 1 : 2,
       propCullScale: mobile ? 0.85 : 0.92,
@@ -218,8 +218,8 @@ export function graphicsProfile(pref: GraphicsQuality = livePref): GraphicsProfi
     tier,
     antialias: !mobile,
     powerPreference: mobile ? "low-power" : "high-performance",
-    worldDpr: mobile ? 1 : Math.min(dpr, 1.25),
-    overlayDpr: mobile ? 1 : Math.min(dpr, 1.25),
+    worldDpr: mobile ? 1 : Math.min(dpr, 1.5),
+    overlayDpr: mobile ? 1 : Math.min(dpr, 1.75),
     drawDistScale: mobile ? 0.85 : 1,
     cameraFarScale: mobile ? 0.85 : 1,
     fogFarScale: 1,

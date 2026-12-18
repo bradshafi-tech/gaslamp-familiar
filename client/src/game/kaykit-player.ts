@@ -894,9 +894,10 @@ export function applyKayKitWear(body: THREE.Object3D, opts: KayKitWearOpts) {
   setPartsVisible(torsoTags.bodies, true, opts.colors.torso, solidTorso);
   // Arms are full sleeve meshes — tint with torso (armour/robe), not skin, so they don't sit over plate
   setPartsVisible(torsoTags.arms, true, opts.colors.torso, solidTorso);
-  // Slightly slim arms so plate/robe tops don't clip through the shoulders
+  // Keep authored 1:1 scale on SkinnedMesh arms — scaling <1 in rig-root space
+  // pulls both arms toward x=0 and clips them through plate/robe torsos while running.
   for (const arm of torsoTags.arms) {
-    arm.scale.set(0.92, 1, 0.92);
+    arm.scale.set(1, 1, 1);
   }
   setPartsVisible(legsTags.legs, true, opts.colors.legs, solidLegs);
   // Clear prior Great accents then seat silver star + belt on the Knight torso
@@ -925,6 +926,12 @@ export function applyKayKitWear(body: THREE.Object3D, opts: KayKitWearOpts) {
     liftY = 0
   ) => {
     if (!prop || !bone) return;
+    // SkinnedMesh heads (Rig -> *_Head) are already driven by their skeleton's head bone;
+    // reparenting them onto a bone applies the head transform twice and clips while running.
+    if ((prop as THREE.SkinnedMesh).isSkinnedMesh) {
+      returnHome(prop);
+      return;
+    }
     rememberRest(prop);
     const rest = prop.userData.kaykitRestPose as {
       pos: THREE.Vector3;
@@ -1387,10 +1394,25 @@ function wireKayKitTick(root: THREE.Group, body: THREE.Group) {
       swinging &&
       root.userData.swingStyle === "ranged" &&
       !!(root.userData.heldWeapon as THREE.Object3D | undefined)?.userData?.hasAniPose;
-    for (const kit of ALL_PACK_FACES) {
-      const actor = getRig(body, kit)?.userData.actor as ActorHandle | undefined;
-      if (swinging && !clipSwing && !rangedFire) continue;
-      actor?.tick(dt);
+    if (!(swinging && !clipSwing && !rangedFire)) {
+      const leadKit = (body.userData.activeTorsoKit as PackFaceKit | undefined) ?? "Mage";
+      const leadActor =
+        (getRig(body, leadKit)?.userData.actor as ActorHandle | undefined) ??
+        ALL_PACK_FACES.map((k) => getRig(body, k)?.userData.actor as ActorHandle | undefined).find(
+          Boolean
+        );
+      leadActor?.tick(dt);
+      const locoSync = leadActor?.getLocoSync() ?? null;
+      for (const kit of ALL_PACK_FACES) {
+        const actor = getRig(body, kit)?.userData.actor as ActorHandle | undefined;
+        if (!actor || actor === leadActor) continue;
+        if (locoSync) {
+          actor.syncLocoFrom(locoSync);
+          actor.mixer?.update(0);
+        } else {
+          actor.tick(dt);
+        }
+      }
     }
 
     // Re-seat KayKit tools if handslots were empty after remount / kit swap

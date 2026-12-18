@@ -149,7 +149,7 @@ export function createPlayerModel(appearance: AppearanceState = DEFAULT_APPEARAN
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
     m.castShadow = true;
-    m.receiveShadow = true;
+    m.receiveShadow = false;
   });
 
   root.userData.skinMat = skinMat;

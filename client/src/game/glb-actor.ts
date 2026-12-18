@@ -74,10 +74,18 @@ export async function loadMergedGltf(
   return { scene: packed.scene, animations };
 }
 
+export type ActorLocoSync = {
+  clipName: string;
+  time: number;
+  timeScale: number;
+  moving: boolean;
+  running: boolean;
+};
+
 export type ActorHandle = {
   root: THREE.Group;
   mixer: THREE.AnimationMixer | null;
-  play: (clipHints: string[], loop?: boolean, timeScale?: number) => void;
+  play: (clipHints: string[], loop?: boolean, timeScale?: number, fadeSec?: number) => void;
   /**
    * One-shot clip; returns false if no matching clip (caller can fall back).
    * `restoreHints` overrides idle/walk restore after the shot (e.g. Fishing_Idle).
@@ -104,6 +112,10 @@ export type ActorHandle = {
     walk?: string[];
     run?: string[];
   } | null) => void;
+  /** Snapshot active looping locomotion so mixed KayKit armour rigs stay phase-locked. */
+  getLocoSync: () => ActorLocoSync | null;
+  /** Lock this rig's looping locomotion clip + phase to the lead torso rig. */
+  syncLocoFrom: (lead: ActorLocoSync) => void;
 };
 
 function pickClip(
@@ -184,7 +196,7 @@ export function mountActor(
   const model = skeletonClone(packed.scene) as THREE.Object3D;
   if (opts.stripWeapons !== false) stripBakedWeapons(model);
   groundAndScale(model, opts.scale ?? 1);
-  // Soft sun shadows — skip tiny deco bits to keep the shadow pass cheap
+  // Cast sun shadows onto the ground — never self-receive on curved character/armour meshes
   model.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
@@ -192,7 +204,7 @@ export function mountActor(
     const verts = geo?.attributes?.position?.count ?? 0;
     const cast = verts >= 24;
     m.castShadow = cast;
-    m.receiveShadow = true;
+    m.receiveShadow = false;
   });
   host.add(model);
 
@@ -226,7 +238,7 @@ export function mountActor(
     onceFinishedHandler = null;
   };
 
-  const play = (clipHints: string[], loop = true, timeScale = 1) => {
+  const play = (clipHints: string[], loop = true, timeScale = 1, fadeSec = 0.15) => {
     if (!mixer) return;
     const clip = pickClip(packed.animations, clipHints);
     if (!clip) return;
@@ -249,7 +261,8 @@ export function mountActor(
     action.timeScale = timeScale;
     action.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
     action.clampWhenFinished = !loop;
-    action.fadeIn(0.15).play();
+    if (fadeSec > 0) action.fadeIn(fadeSec).play();
+    else action.play();
     active = action;
     current = clip.name;
     currentScale = timeScale;
@@ -355,6 +368,31 @@ export function mountActor(
       if (!lastMoving) play(idleHints, true, idleScale);
       else if (lastRunning) play(runHints, true, runScale);
       else play(walkHints, true, walkScale);
+    },
+    getLocoSync: () => {
+      if (!active || !current || oneShot || combatLock) return null;
+      return {
+        clipName: current,
+        time: active.time,
+        timeScale: currentScale,
+        moving: lastMoving,
+        running: lastRunning,
+      };
+    },
+    syncLocoFrom: (lead) => {
+      if (!mixer || oneShot || combatLock) return;
+      lastMoving = lead.moving;
+      lastRunning = lead.running;
+      if (current !== lead.clipName || !active) {
+        play([lead.clipName], true, lead.timeScale, 0);
+      }
+      if (active) {
+        if (Math.abs(currentScale - lead.timeScale) > 0.001) {
+          active.timeScale = lead.timeScale;
+          currentScale = lead.timeScale;
+        }
+        active.time = lead.time;
+      }
     },
   };
 }

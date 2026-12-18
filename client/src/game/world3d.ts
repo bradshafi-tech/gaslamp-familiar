@@ -1203,7 +1203,7 @@ export class World3D {
     // Player — KayKit Adventurers
     this.player = createPlayerModel(DEFAULT_APPEARANCE);
     enhancePlayerWithKayKit(this.player, DEFAULT_APPEARANCE);
-    this.applyObjectShadows(this.player, true);
+    this.applyObjectShadows(this.player, graphicsProfile().shadowMapEnabled);
     this.scene.add(this.player);
     this.weaponEditor = new WeaponPoseEditor({
       getTarget: () => (this.player.userData.heldWeapon as THREE.Object3D | undefined) ?? null,
@@ -11915,7 +11915,7 @@ export class World3D {
     return g;
   }
 
-  /** Soft sun shadows on characters / props — skips particles & markers. */
+  /** Cast sun shadows from characters onto ground — skip self-receive on curved armour/skin. */
   private applyObjectShadows(root: THREE.Object3D, cast: boolean) {
     root.traverse((o) => {
       const m = o as THREE.Mesh;
@@ -11938,13 +11938,14 @@ export class World3D {
         return;
       }
       m.castShadow = cast;
-      m.receiveShadow = true;
+      m.receiveShadow = false;
     });
   }
 
   /** Tight ortho frustum that follows the player — sharp local shadows without a huge map. */
   private configureSunShadows(gq = graphicsProfile()) {
     this.renderer.shadowMap.enabled = gq.shadowMapEnabled;
+    this.renderer.shadowMap.autoUpdate = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.sunLight.castShadow = gq.shadowMapEnabled;
     if (!gq.shadowMapEnabled) return;
@@ -11956,7 +11957,7 @@ export class World3D {
       this.sunLight.shadow.mapSize.set(size, size);
     }
     const cam = this.sunLight.shadow.camera;
-    const half = gq.tier === "low" ? 18 : 28;
+    const half = gq.tier === "low" ? 14 : 22;
     cam.left = -half;
     cam.right = half;
     cam.top = half;
@@ -11964,18 +11965,30 @@ export class World3D {
     cam.near = 2;
     cam.far = 70;
     cam.updateProjectionMatrix();
-    this.sunLight.shadow.bias = -0.00015;
-    this.sunLight.shadow.normalBias = 0.035;
-    this.sunLight.shadow.radius = gq.tier === "low" ? 1.5 : 2.2;
+    this.sunLight.shadow.bias = -0.0002;
+    this.sunLight.shadow.normalBias = 0.025;
+    this.sunLight.shadow.radius = gq.tier === "low" ? 1.4 : 2.0;
   }
 
   private updateSunShadowFollow() {
     if (!this.sunLight.castShadow) return;
     const px = this.player.position.x;
     const pz = this.player.position.z;
+    // Snap follow target to exact shadow-map texels in light-view space (offset = +16, +25.8, +12)
+    // so shadows on the ground/trees never shimmer or swim while running.
+    const cam = this.sunLight.shadow.camera;
+    const mapSize = Math.max(1, this.sunLight.shadow.mapSize.x);
+    const texel = (cam.right - cam.left) / mapSize;
+    const stepW = texel * (Math.hypot(20, 25.8) / 25.8);
+    const u = 0.6 * px - 0.8 * pz;
+    const w = 0.8 * px + 0.6 * pz;
+    const su = Math.round(u / texel) * texel;
+    const sw = Math.round(w / stepW) * stepW;
+    const sx = 0.6 * su + 0.8 * sw;
+    const sz = -0.8 * su + 0.6 * sw;
     // Warm high sun from the NE — reads as daytime mountain light
-    this.sunLight.position.set(px + 16, 26, pz + 12);
-    this.sunLight.target.position.set(px, 0.2, pz);
+    this.sunLight.position.set(sx + 16, 26, sz + 12);
+    this.sunLight.target.position.set(sx, 0.2, sz);
     this.sunLight.target.updateMatrixWorld();
   }
 
@@ -15549,18 +15562,6 @@ export class World3D {
   private lightBudgetDummies: THREE.PointLight[] = [];
   private lightBudgetRestore: THREE.PointLight[] = [];
   private lightBudgetEpoch = -1;
-  private shadowFrame = 0;
-
-  /**
-   * The shadow pass re-walks the whole scene on the CPU every time it renders. Casters are only
-   * characters, so refreshing the map every other frame is invisible — the shadow matrix is stored
-   * with the map, so receivers stay aligned to the frame it was drawn in.
-   */
-  private scheduleShadowUpdate() {
-    const sm = this.renderer.shadowMap;
-    sm.autoUpdate = false;
-    sm.needsUpdate = (this.shadowFrame++ & 1) === 0;
-  }
 
   /**
    * Every visible PointLight is evaluated per-pixel for every lit mesh, and ANY change in the number
@@ -15570,7 +15571,6 @@ export class World3D {
    */
   private renderWithLightBudget() {
     const budget = Math.max(0, graphicsProfile().maxPointLights);
-    this.scheduleShadowUpdate();
     if (this.perfFlags.has("budgetoff")) {
       this.renderer.render(this.scene, this.camera);
       return;
