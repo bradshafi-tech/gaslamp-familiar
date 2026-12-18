@@ -2682,56 +2682,6 @@ export class World3D {
   private nodesByIdCache = new Map<string, WorldNode>();
   private nodesFrameGen = 0;
 
-  /**
-   * Adaptive resolution: weak GPUs (Intel UHD etc.) drop render resolution until the frame rate is
-   * playable; strong GPUs never leave 1.0. 1 = full, floor 0.6.
-   */
-  private adaptiveScale = 1;
-  private adaptiveCeil = 1;
-  private adaptiveLastAt = 0;
-  private adaptiveAcc = 0;
-  private adaptiveFrames = 0;
-  private adaptiveGoodSec = 0;
-  private adaptiveWarmup = 0;
-
-  private tickAdaptiveResolution() {
-    const now = performance.now();
-    const gap = (now - this.adaptiveLastAt) / 1000;
-    this.adaptiveLastAt = now;
-    // Ignore tab-hidden / loading hitches
-    if (gap <= 0 || gap > 0.5 || document.hidden) return;
-    // Let shaders compile and the hub mount before judging
-    this.adaptiveWarmup += gap;
-    if (this.adaptiveWarmup < 6) return;
-    this.adaptiveAcc += gap;
-    this.adaptiveFrames++;
-    if (this.adaptiveAcc < 2) return;
-    const fps = this.adaptiveFrames / this.adaptiveAcc;
-    this.adaptiveAcc = 0;
-    this.adaptiveFrames = 0;
-    const cap = graphicsProfile().maxFps;
-    const target = cap > 0 ? Math.min(cap, 60) : 60;
-    let next = this.adaptiveScale;
-    if (fps < Math.min(30, target * 0.55) && this.adaptiveScale > 0.6) {
-      next = Math.max(0.6, this.adaptiveScale - 0.1);
-      this.adaptiveGoodSec = 0;
-      // If we only just raised and it got slow again, stop raising past this point
-      this.adaptiveCeil = Math.min(this.adaptiveCeil, next + 0.1);
-    } else if (fps > target * 0.93 && this.adaptiveScale < this.adaptiveCeil) {
-      this.adaptiveGoodSec += 2;
-      if (this.adaptiveGoodSec >= 10) {
-        next = Math.min(this.adaptiveCeil, this.adaptiveScale + 0.05);
-        this.adaptiveGoodSec = 0;
-      }
-    } else {
-      this.adaptiveGoodSec = 0;
-    }
-    if (Math.abs(next - this.adaptiveScale) > 1e-3) {
-      this.adaptiveScale = next;
-      this.resize();
-    }
-  }
-
   private perfFlags = new Set<string>();
   private perfBasicMat: THREE.MeshBasicMaterial | null = null;
   private perfBasePixelRatio = 0;
@@ -12045,7 +11995,7 @@ export class World3D {
   /** Re-apply DPR / camera far / shadows from the live graphics preset (settings change). */
   applyGraphicsQuality() {
     const gq = graphicsProfile();
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, gq.worldDpr) * this.adaptiveScale);
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, gq.worldDpr));
     this.configureSunShadows(gq);
     this.ground.receiveShadow = gq.shadowMapEnabled;
     this.applyObjectShadows(this.player, gq.shadowMapEnabled);
@@ -12266,8 +12216,8 @@ export class World3D {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     const gq = graphicsProfile();
-    // Keep DPR in sync when rotating phone / docking tablet (adaptiveScale < 1 only on weak GPUs)
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, gq.worldDpr) * this.adaptiveScale);
+    // Keep DPR in sync when rotating phone / docking tablet
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, gq.worldDpr));
     // Desktop Low shrinks the WebGL buffer — CSS size stays full via setSize(..., false)
     const scale = Math.max(0.35, Math.min(1, gq.renderScale ?? 1));
     const bw = Math.max(1, Math.floor(w * scale));
@@ -15605,7 +15555,6 @@ export class World3D {
     }
 
     this.updateProgressSprites(dt);
-    this.tickAdaptiveResolution();
     this.renderWithLightBudget();
   }
 
