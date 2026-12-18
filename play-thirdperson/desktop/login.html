@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Gaslamp &amp; the Orbs — Sign in</title>
+    <style>
+      :root {
+        --ink: #f4f0e6;
+        --muted: #9aa3b2;
+        --gold: #c9a227;
+        --panel: rgba(12, 16, 22, 0.92);
+        --line: rgba(201, 162, 39, 0.4);
+        --danger: #e07070;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        font-family: "Segoe UI", "Source Sans 3", system-ui, sans-serif;
+        color: var(--ink);
+        background:
+          radial-gradient(ellipse 80% 60% at 50% 0%, rgba(201, 162, 39, 0.18), transparent 55%),
+          linear-gradient(160deg, #0c1016 0%, #1a1520 45%, #0a0e14 100%);
+      }
+      .wrap {
+        min-height: 100%;
+        display: grid;
+        place-items: center;
+        padding: 2rem 1rem;
+      }
+      .card {
+        width: min(440px, 100%);
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 1.6rem 1.5rem 1.4rem;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      }
+      h1 {
+        margin: 0 0 0.25rem;
+        font-family: Georgia, "Times New Roman", serif;
+        font-weight: 700;
+        font-size: 1.55rem;
+        letter-spacing: 0.02em;
+        color: var(--gold);
+      }
+      .sub {
+        margin: 0 0 1rem;
+        color: var(--muted);
+        font-size: 0.92rem;
+        line-height: 1.4;
+      }
+      .game-label {
+        display: block;
+        font-size: 0.78rem;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--gold);
+        margin: 0 0 0.4rem;
+      }
+      .game-pick {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.5rem;
+        margin-bottom: 1rem;
+      }
+      .game-pick button {
+        text-align: left;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: rgba(0, 0, 0, 0.28);
+        color: var(--ink);
+        border-radius: 10px;
+        padding: 0.7rem 0.75rem;
+        cursor: pointer;
+        font: inherit;
+      }
+      .game-pick button strong {
+        display: block;
+        color: var(--gold);
+        font-size: 0.98rem;
+        margin-bottom: 0.15rem;
+      }
+      .game-pick button span {
+        display: block;
+        color: var(--muted);
+        font-size: 0.72rem;
+        line-height: 1.35;
+      }
+      .game-pick button.on {
+        border-color: var(--gold);
+        background: rgba(201, 162, 39, 0.14);
+        box-shadow: inset 0 0 0 1px rgba(201, 162, 39, 0.35);
+      }
+      .tabs {
+        display: flex;
+        gap: 0.4rem;
+        margin-bottom: 1rem;
+      }
+      .tabs button {
+        flex: 1;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--muted);
+        padding: 0.55rem 0.6rem;
+        border-radius: 8px;
+        cursor: pointer;
+        font: inherit;
+      }
+      .tabs button.on {
+        color: var(--ink);
+        border-color: var(--line);
+        background: rgba(201, 162, 39, 0.12);
+      }
+      label {
+        display: block;
+        font-size: 0.78rem;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--gold);
+        margin: 0.75rem 0 0.35rem;
+      }
+      input {
+        width: 100%;
+        padding: 0.65rem 0.75rem;
+        border-radius: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: rgba(0, 0, 0, 0.35);
+        color: var(--ink);
+        font: inherit;
+      }
+      input:focus {
+        outline: 1px solid var(--gold);
+        border-color: var(--gold);
+      }
+      .hint {
+        margin: 0.35rem 0 0;
+        font-size: 0.75rem;
+        color: var(--muted);
+      }
+      .err {
+        min-height: 1.2rem;
+        margin: 0.85rem 0 0.4rem;
+        color: var(--danger);
+        font-size: 0.88rem;
+      }
+      .primary {
+        width: 100%;
+        margin-top: 0.4rem;
+        padding: 0.75rem 1rem;
+        border: 0;
+        border-radius: 9px;
+        background: linear-gradient(180deg, #d4b44a, #a8841c);
+        color: #1a1408;
+        font-weight: 700;
+        font-size: 1rem;
+        cursor: pointer;
+      }
+      .primary:disabled {
+        opacity: 0.55;
+        cursor: wait;
+      }
+      .foot {
+        margin-top: 1rem;
+        font-size: 0.78rem;
+        color: var(--muted);
+        text-align: center;
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="card">
+        <h1>Gaslamp &amp; the Orbs</h1>
+        <p class="sub">Pick which game to launch, then sign in with your Gaslamp account.</p>
+
+        <span class="game-label" id="game-label">Play</span>
+        <div class="game-pick" role="group" aria-labelledby="game-label">
+          <button type="button" class="on" id="game-orbs1" data-game="orbs1">
+            <strong>Orbs 1</strong>
+            <span>Classic click-to-move</span>
+          </button>
+          <button type="button" id="game-orbs2" data-game="orbs2">
+            <strong>Orbs 2</strong>
+            <span>Third-person hub</span>
+          </button>
+        </div>
+
+        <div class="tabs" role="tablist">
+          <button type="button" class="on" id="tab-login" data-tab="login">Log in</button>
+          <button type="button" id="tab-signup" data-tab="signup">Create account</button>
+        </div>
+
+        <form id="form-login">
+          <label for="login-user">Username or email</label>
+          <input id="login-user" name="username" autocomplete="username" required />
+          <label for="login-pass">Password</label>
+          <input id="login-pass" name="password" type="password" autocomplete="current-password" required minlength="8" />
+          <p class="err" id="login-err" aria-live="polite"></p>
+          <button class="primary" type="submit" id="login-submit">Enter Orbs 1</button>
+        </form>
+
+        <form id="form-signup" hidden>
+          <label for="su-user">Username</label>
+          <input id="su-user" name="username" autocomplete="username" required minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" />
+          <p class="hint">3–24 letters, numbers, or _</p>
+          <label for="su-email">Email</label>
+          <input id="su-email" name="email" type="email" autocomplete="email" required />
+          <label for="su-pass">Password</label>
+          <input id="su-pass" name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="72" />
+          <p class="hint">8–72 characters</p>
+          <p class="err" id="signup-err" aria-live="polite"></p>
+          <button class="primary" type="submit" id="signup-submit">Create &amp; play Orbs 1</button>
+        </form>
+
+        <p class="foot">F11 fullscreen · switch games later from the Game menu</p>
+      </div>
+    </div>
+    <script>
+      const tabLogin = document.getElementById("tab-login");
+      const tabSignup = document.getElementById("tab-signup");
+      const formLogin = document.getElementById("form-login");
+      const formSignup = document.getElementById("form-signup");
+      const loginSubmit = document.getElementById("login-submit");
+      const signupSubmit = document.getElementById("signup-submit");
+      let selectedGame = "orbs1";
+
+      function setGame(game) {
+        selectedGame = game === "orbs2" ? "orbs2" : "orbs1";
+        document.querySelectorAll("[data-game]").forEach((b) => {
+          b.classList.toggle("on", b.dataset.game === selectedGame);
+        });
+        const label = selectedGame === "orbs1" ? "Orbs 1" : "Orbs 2";
+        loginSubmit.textContent = `Enter ${label}`;
+        signupSubmit.textContent = `Create & play ${label}`;
+        void window.gaslampDesktop.setPreferredGame?.(selectedGame);
+      }
+
+      document.querySelectorAll("[data-game]").forEach((b) => {
+        b.addEventListener("click", () => setGame(b.dataset.game));
+      });
+
+      function showTab(name) {
+        const login = name === "login";
+        tabLogin.classList.toggle("on", login);
+        tabSignup.classList.toggle("on", !login);
+        formLogin.hidden = !login;
+        formSignup.hidden = login;
+      }
+      tabLogin.addEventListener("click", () => showTab("login"));
+      tabSignup.addEventListener("click", () => showTab("signup"));
+
+      formLogin.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const err = document.getElementById("login-err");
+        const btn = document.getElementById("login-submit");
+        err.textContent = "";
+        btn.disabled = true;
+        try {
+          const username = document.getElementById("login-user").value.trim();
+          const password = document.getElementById("login-pass").value;
+          const res = await window.gaslampDesktop.login(username, password, selectedGame);
+          if (!res.ok) throw new Error(res.error || "Login failed");
+        } catch (ex) {
+          err.textContent = ex.message || "Login failed";
+          btn.disabled = false;
+        }
+      });
+
+      formSignup.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const err = document.getElementById("signup-err");
+        const btn = document.getElementById("signup-submit");
+        err.textContent = "";
+        btn.disabled = true;
+        try {
+          const username = document.getElementById("su-user").value.trim();
+          const email = document.getElementById("su-email").value.trim();
+          const password = document.getElementById("su-pass").value;
+          const res = await window.gaslampDesktop.signup(username, email, password, selectedGame);
+          if (!res.ok) throw new Error(res.error || "Could not create account");
+        } catch (ex) {
+          err.textContent = ex.message || "Could not create account";
+          btn.disabled = false;
+        }
+      });
+
+      (async () => {
+        const info = (await window.gaslampDesktop.getSession?.()) || {};
+        if (info.lastGame) setGame(info.lastGame);
+        else setGame("orbs1");
+      })();
+    </script>
+  </body>
+</html>

@@ -1,21 +1,24 @@
 # World ground textures
 
-Drop tileable PNGs here. The hub ground looks for:
+Tileable PNGs for open-world ground.
 
 | File | Purpose |
 |------|---------|
-| `grass_repeat.png` | Main open-world ground albedo (repeating) |
+| `grass_repeat.png` | Main hub meadow albedo (512, multi-octave greens + dirt flecks) |
+| `grass_normal.png` | Matching normal map for ground relief lighting |
 | `dirt_path.png` | Optional path/plaza dirt (future) |
 
-**Size:** 1024×1024 or 2048×2048, seamless tile.
+**Style:** Soft OSRS/meadow — mottled greens, dirt wear, tiny flecks. Client uses linear mipmaps + anisotropy (not nearest Minecraft pixels).
 
-Until `grass_repeat.png` exists, the client uses a procedural grass canvas texture so Low/High both have a mapped ground (not a flat grey plane).
+Regenerate:
+
+```text
+node scripts/make-grass-ground.mjs
+```
 
 After adding files:
 
 ```text
 git add client/public/textures/world/
-git commit -m "art: world ground textures"
-git push
 npm run deploy:kick
 ```

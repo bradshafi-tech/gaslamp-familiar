@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Recover weapon poses — Gaslamp 2</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --gold: #c9a227;
+        --bg: #0c1018;
+        --panel: #161c28;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; min-height: 100vh; font: 15px/1.45 "Segoe UI", system-ui, sans-serif;
+        color: #f2efe6; background: radial-gradient(1200px 600px at 50% -10%, #1c2740, var(--bg));
+        padding: 2rem 1rem 3rem;
+      }
+      main { max-width: 640px; margin: 0 auto; }
+      h1 { font-size: 1.35rem; color: var(--gold); letter-spacing: 0.04em; }
+      h2 { font-size: 1rem; margin-top: 1.75rem; color: #ffe9a8; }
+      p, li { color: #b8c0ce; }
+      code, .mono { font-family: ui-monospace, Consolas, monospace; color: var(--gold); font-size: 0.9em; }
+      .card {
+        background: var(--panel); border: 1px solid rgba(201,162,39,0.35);
+        border-radius: 12px; padding: 1rem 1.1rem; margin: 0.75rem 0;
+      }
+      a.btn, button {
+        display: inline-block; margin: 0.25rem 0.35rem 0.25rem 0;
+        padding: 0.55rem 0.9rem; border-radius: 8px; border: none; cursor: pointer;
+        font: inherit; text-decoration: none; color: #1a1408;
+        background: linear-gradient(180deg, #d8b84a, #a8841f); font-weight: 700;
+      }
+      button.secondary, a.secondary {
+        background: rgba(255,255,255,0.08); color: #f2efe6;
+        border: 1px solid rgba(255,255,255,0.15);
+      }
+      textarea {
+        width: 100%; min-height: 140px; margin-top: 0.5rem; border-radius: 8px;
+        border: 1px solid rgba(255,255,255,0.12); background: #0a0e14; color: #f2efe6;
+        padding: 0.6rem; font: 12px/1.35 ui-monospace, Consolas, monospace;
+      }
+      .ok { color: #9ae6b4; }
+      .err { color: #f6a5a5; }
+      .step { counter-increment: step; }
+      .step::before {
+        content: counter(step); display: inline-flex; width: 1.4rem; height: 1.4rem;
+        align-items: center; justify-content: center; border-radius: 999px;
+        background: var(--gold); color: #1a1408; font-weight: 700; font-size: 0.75rem;
+        margin-right: 0.45rem;
+      }
+      body { counter-reset: step; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Recover weapon poses</h1>
+      <p>
+        Preview URLs each keep their own saves. Use this page on
+        <strong class="mono">https://rock-tempest.pages.dev</strong>
+        so everything lands on the one link you should bookmark.
+      </p>
+
+      <div class="card">
+        <h2 class="step">Pull saves from the old preview (no F12)</h2>
+        <p>Open your old tab (<span class="mono">aaeb0d40.rock-tempest.pages.dev</span>), then drag this bookmarklet to your bookmarks bar and click it once on that tab:</p>
+        <p>
+          <a class="btn" id="bookmarklet" href="#">Export poses ↓</a>
+        </p>
+        <p>It downloads <span class="mono">weapon-poses.json</span>. No DevTools needed.</p>
+      </div>
+
+      <div class="card">
+        <h2 class="step">Import onto rock-tempest.pages.dev</h2>
+        <p>You are importing into <strong class="mono" id="here">…</strong></p>
+        <p>
+          <input type="file" id="file" accept="application/json,.json,text/plain" />
+        </p>
+        <p>Or paste JSON:</p>
+        <textarea id="paste" placeholder='{"poses":{...}}'></textarea>
+        <p>
+          <button type="button" id="import">Import merge</button>
+          <button type="button" class="secondary" id="replace">Import replace</button>
+          <a class="btn secondary" href="/">Back to game</a>
+        </p>
+        <p id="status"></p>
+      </div>
+    </main>
+    <script>
+      const STORAGE = "rock-tempest-weapon-poses";
+      const LEGACY = [
+        "rock-tempest-weapon-poses-v3",
+        "rock-tempest-weapon-poses-v2",
+        "rock-tempest-weapon-poses-v1",
+      ];
+      document.getElementById("here").textContent = location.origin;
+
+      const bookmarkCode = `javascript:(function(){try{var m={};['rock-tempest-weapon-poses','rock-tempest-weapon-poses-v1','rock-tempest-weapon-poses-v2','rock-tempest-weapon-poses-v3'].forEach(function(k){try{Object.assign(m,JSON.parse(localStorage.getItem(k)||'{}'))}catch(e){}});var blob=new Blob([JSON.stringify({poses:m},null,2)],{type:'application/json'});var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='weapon-poses.json';document.body.appendChild(a);a.click();a.remove();alert('Downloaded weapon-poses.json ('+Object.keys(m).length+' poses). Open rock-tempest.pages.dev/recover-poses.html and import it.');}catch(e){alert(e)}}())`;
+      document.getElementById("bookmarklet").href = bookmarkCode;
+
+      function parseIncoming(raw) {
+        const parsed = JSON.parse(raw);
+        const map = parsed && parsed.poses ? parsed.poses : parsed;
+        if (!map || typeof map !== "object") throw new Error("Expected a poses object");
+        const out = {};
+        for (const [id, pose] of Object.entries(map)) {
+          if (
+            pose &&
+            Array.isArray(pose.pos) &&
+            pose.pos.length === 3 &&
+            Array.isArray(pose.rot) &&
+            pose.rot.length === 3
+          ) {
+            out[id] = pose;
+          }
+        }
+        return out;
+      }
+
+      function loadLocal() {
+        try {
+          return JSON.parse(localStorage.getItem(STORAGE) || "{}");
+        } catch {
+          return {};
+        }
+      }
+
+      function saveLocal(store) {
+        localStorage.setItem(STORAGE, JSON.stringify(store));
+      }
+
+      function doImport(raw, mode) {
+        const status = document.getElementById("status");
+        try {
+          const incoming = parseIncoming(raw);
+          const n = Object.keys(incoming).length;
+          if (!n) throw new Error("No valid poses found");
+          const store = mode === "replace" ? { ...incoming } : { ...loadLocal(), ...incoming };
+          saveLocal(store);
+          status.className = "ok";
+          status.textContent = "Imported " + n + " poses into this origin. Open the game and re-wield.";
+        } catch (e) {
+          status.className = "err";
+          status.textContent = String(e.message || e);
+        }
+      }
+
+      document.getElementById("import").onclick = () =>
+        doImport(document.getElementById("paste").value.trim(), "merge");
+      document.getElementById("replace").onclick = () =>
+        doImport(document.getElementById("paste").value.trim(), "replace");
+      document.getElementById("file").onchange = async (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        document.getElementById("paste").value = await f.text();
+      };
+
+      // Also merge any legacy keys already on this origin
+      try {
+        let store = loadLocal();
+        let changed = false;
+        for (const k of LEGACY) {
+          const legacy = JSON.parse(localStorage.getItem(k) || "{}");
+          for (const [id, pose] of Object.entries(legacy)) {
+            if (!store[id]) {
+              store[id] = pose;
+              changed = true;
+            }
+          }
+        }
+        if (changed) saveLocal(store);
+      } catch (_) {}
+    </script>
+  </body>
+</html>

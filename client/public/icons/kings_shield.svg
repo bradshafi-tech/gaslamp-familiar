@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Spike / round silhouette to match atlas_spike_shield wear mesh -->
+  <circle cx="64" cy="64" r="48" fill="#e02430" stroke="#a01820" stroke-width="4"/>
+  <circle cx="64" cy="28" r="7" fill="#a01820"/>
+  <circle cx="64" cy="100" r="7" fill="#a01820"/>
+  <circle cx="28" cy="64" r="7" fill="#a01820"/>
+  <circle cx="100" cy="64" r="7" fill="#a01820"/>
+  <circle cx="38" cy="38" r="5" fill="#a01820"/>
+  <circle cx="90" cy="38" r="5" fill="#a01820"/>
+  <circle cx="38" cy="90" r="5" fill="#a01820"/>
+  <circle cx="90" cy="90" r="5" fill="#a01820"/>
+</svg>

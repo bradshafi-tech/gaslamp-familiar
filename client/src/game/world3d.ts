@@ -22,6 +22,9 @@ import {
   THIEVE_ROAM_BOUNDS,
   TOWN_BOUNDS,
   TOWN_FOG_BAND,
+  PLAYABLE_EDGE_BOUNDS,
+  EDGE_OCEAN_BAND,
+  EDGE_CLIFF_HEIGHT,
   FOREST_BOUNDS,
   FARMSTEAD_BOUNDS,
   MEDIEVAL_VILLAGE_BOUNDS,
@@ -113,6 +116,8 @@ import {
   type WeatherId,
 } from "../content/weather";
 import { makeWeatherZoneGizmo, WeatherZoneSystem } from "./weather-fx";
+import { GrassField, type GrassPatchSpec, type GroundLitterSpec } from "./grass-field";
+import { buildOceanEdge } from "./ocean-edge";
 import {
   MULTI_COMBAT_DEFAULT_RADIUS,
   clampMultiCombatRadius,
@@ -250,8 +255,11 @@ import {
 import {
   KAYKIT_ANIM_URLS,
   KAYKIT_SKELETON_ANIM_URLS,
+  TREE_FIT_SIZE,
   TREE_TINT,
-  natureScatterKaykit,
+  darkNatureDeadTrees,
+  darkNatureMushrooms,
+  isVgeTreeUrl,
   propById,
   resolveTreeModel,
   type TreeKind,
@@ -337,6 +345,7 @@ import { STARTER_PATH_NODES } from "../content/starter-path";
 import { cloneProp, loadPropCached } from "./kaykit-props";
 import {
   attachPropAsync,
+  clearPropPreparedCache,
   schedulePropAttach,
   tryMountPendingProp,
   propAttachPending,
@@ -368,6 +377,219 @@ const GROUND_Y = 0;
 const INTERACT_REACH = 1;
 /** Magic / archery engage distance (world units). */
 const DISTANCE_REACH = 9;
+
+/** Cached shop-stall / cookstove albedo maps (richer surfaces, same blocky language). */
+let shopWoodAlbedo: THREE.CanvasTexture | null = null;
+let shopClothWarm: THREE.CanvasTexture | null = null;
+let shopClothMagic: THREE.CanvasTexture | null = null;
+let stoveIronAlbedo: THREE.CanvasTexture | null = null;
+let stoveSootAlbedo: THREE.CanvasTexture | null = null;
+let furnaceBrickAlbedo: THREE.CanvasTexture | null = null;
+
+function makeShopWoodTexture(): THREE.CanvasTexture {
+  if (shopWoodAlbedo) return shopWoodAlbedo;
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#6e4a28";
+  ctx.fillRect(0, 0, size, size);
+  // Plank bands
+  for (let p = 0; p < 6; p++) {
+    const y0 = (p / 6) * size;
+    const y1 = ((p + 1) / 6) * size;
+    const tone = 95 + ((p * 37) % 40);
+    ctx.fillStyle = `rgb(${tone + 20},${tone - 10},${tone - 45})`;
+    ctx.fillRect(0, y0, size, y1 - y0);
+    ctx.fillStyle = "rgba(40,24,12,0.35)";
+    ctx.fillRect(0, y1 - 2, size, 2);
+  }
+  // Grain streaks
+  for (let i = 0; i < 90; i++) {
+    const x = (i * 47) % size;
+    const y = (i * 91) % size;
+    const len = 18 + (i % 40);
+    ctx.strokeStyle = `rgba(${30 + (i % 20)},${18 + (i % 12)},${8},0.${18 + (i % 25)})`;
+    ctx.lineWidth = 1 + (i % 2);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + (i % 5) - 2, y + len);
+    ctx.stroke();
+  }
+  // Soft knots
+  for (let k = 0; k < 5; k++) {
+    const cx = 40 + k * 45;
+    const cy = 30 + ((k * 67) % 180);
+    const g = ctx.createRadialGradient(cx, cy, 1, cx, cy, 10 + (k % 4));
+    g.addColorStop(0, "rgba(55,32,16,0.55)");
+    g.addColorStop(1, "rgba(55,32,16,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 12, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  shopWoodAlbedo = new THREE.CanvasTexture(canvas);
+  shopWoodAlbedo.colorSpace = THREE.SRGBColorSpace;
+  shopWoodAlbedo.wrapS = shopWoodAlbedo.wrapT = THREE.RepeatWrapping;
+  shopWoodAlbedo.anisotropy = 4;
+  shopWoodAlbedo.needsUpdate = true;
+  return shopWoodAlbedo;
+}
+
+function makeShopClothTexture(magic: boolean): THREE.CanvasTexture {
+  if (magic && shopClothMagic) return shopClothMagic;
+  if (!magic && shopClothWarm) return shopClothWarm;
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d")!;
+  const base = magic ? "#5a3a9a" : "#c89614";
+  const stripe = magic ? "#7a58c8" : "#e0b020";
+  const dark = magic ? "#3a2468" : "#8a6410";
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, size, size);
+  // Canvas weave
+  for (let y = 0; y < size; y += 3) {
+    ctx.fillStyle = y % 6 === 0 ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.05)";
+    ctx.fillRect(0, y, size, 1);
+  }
+  for (let x = 0; x < size; x += 3) {
+    ctx.fillStyle = x % 6 === 0 ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.04)";
+    ctx.fillRect(x, 0, 1, size);
+  }
+  // Awning stripes
+  for (let s = 0; s < 8; s++) {
+    const x0 = (s / 8) * size;
+    const w = size / 8;
+    if (s % 2 === 0) {
+      ctx.fillStyle = stripe;
+      ctx.globalAlpha = 0.55;
+      ctx.fillRect(x0, 0, w, size);
+      ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = dark;
+    ctx.globalAlpha = 0.25;
+    ctx.fillRect(x0 + w - 2, 0, 2, size);
+    ctx.globalAlpha = 1;
+  }
+  // Soft fold shade
+  const fold = ctx.createLinearGradient(0, 0, 0, size);
+  fold.addColorStop(0, "rgba(255,255,255,0.12)");
+  fold.addColorStop(0.5, "rgba(0,0,0,0)");
+  fold.addColorStop(1, "rgba(0,0,0,0.18)");
+  ctx.fillStyle = fold;
+  ctx.fillRect(0, 0, size, size);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  if (magic) shopClothMagic = tex;
+  else shopClothWarm = tex;
+  return tex;
+}
+
+function makeStoveIronTexture(): THREE.CanvasTexture {
+  if (stoveIronAlbedo) return stoveIronAlbedo;
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#3a3c44";
+  ctx.fillRect(0, 0, size, size);
+  for (let i = 0; i < 140; i++) {
+    const x = (i * 53) % size;
+    const y = (i * 97) % size;
+    ctx.fillStyle = `rgba(${50 + (i % 30)},${52 + (i % 28)},${58 + (i % 35)},0.${12 + (i % 20)})`;
+    ctx.fillRect(x, y, 2 + (i % 4), 1 + (i % 3));
+  }
+  // Panel seams
+  ctx.strokeStyle = "rgba(18,18,22,0.55)";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(12, 12, size - 24, size - 24);
+  ctx.strokeRect(size * 0.5 - 1, 12, 2, size - 24);
+  stoveIronAlbedo = new THREE.CanvasTexture(canvas);
+  stoveIronAlbedo.colorSpace = THREE.SRGBColorSpace;
+  stoveIronAlbedo.wrapS = stoveIronAlbedo.wrapT = THREE.RepeatWrapping;
+  stoveIronAlbedo.anisotropy = 4;
+  stoveIronAlbedo.needsUpdate = true;
+  return stoveIronAlbedo;
+}
+
+function makeStoveSootTexture(): THREE.CanvasTexture {
+  if (stoveSootAlbedo) return stoveSootAlbedo;
+  const size = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#1c1c22";
+  ctx.fillRect(0, 0, size, size);
+  for (let i = 0; i < 80; i++) {
+    const x = (i * 41) % size;
+    const y = (i * 73) % size;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, 6 + (i % 8));
+    g.addColorStop(0, "rgba(70,55,40,0.35)");
+    g.addColorStop(1, "rgba(20,20,24,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, 10, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  stoveSootAlbedo = new THREE.CanvasTexture(canvas);
+  stoveSootAlbedo.colorSpace = THREE.SRGBColorSpace;
+  stoveSootAlbedo.wrapS = stoveSootAlbedo.wrapT = THREE.RepeatWrapping;
+  stoveSootAlbedo.needsUpdate = true;
+  return stoveSootAlbedo;
+}
+
+function makeFurnaceBrickTexture(): THREE.CanvasTexture {
+  if (furnaceBrickAlbedo) return furnaceBrickAlbedo;
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#3a383e";
+  ctx.fillRect(0, 0, size, size);
+  const rows = 8;
+  const cols = 6;
+  const bh = size / rows;
+  const bw = size / cols;
+  for (let r = 0; r < rows; r++) {
+    const offset = (r % 2) * (bw * 0.5);
+    for (let c = -1; c <= cols; c++) {
+      const x = c * bw + offset;
+      const y = r * bh;
+      const tone = 48 + ((r * 17 + c * 29) % 28);
+      ctx.fillStyle = `rgb(${tone + 8},${tone},${tone - 4})`;
+      ctx.fillRect(x + 1, y + 1, bw - 2, bh - 2);
+      // Scorch mottling
+      if ((r + c) % 3 === 0) {
+        ctx.fillStyle = "rgba(20,12,8,0.28)";
+        ctx.fillRect(x + 4, y + 3, bw - 8, bh - 6);
+      }
+    }
+  }
+  // Mortar lines
+  ctx.strokeStyle = "rgba(22,22,26,0.65)";
+  ctx.lineWidth = 2;
+  for (let r = 0; r <= rows; r++) {
+    ctx.beginPath();
+    ctx.moveTo(0, r * bh);
+    ctx.lineTo(size, r * bh);
+    ctx.stroke();
+  }
+  furnaceBrickAlbedo = new THREE.CanvasTexture(canvas);
+  furnaceBrickAlbedo.colorSpace = THREE.SRGBColorSpace;
+  furnaceBrickAlbedo.wrapS = furnaceBrickAlbedo.wrapT = THREE.RepeatWrapping;
+  furnaceBrickAlbedo.anisotropy = 4;
+  furnaceBrickAlbedo.needsUpdate = true;
+  return furnaceBrickAlbedo;
+}
 
 /** Elongated faceted crystal — reads as an Orb Shard, not a round gem. */
 function makeFarmShardGeometry(size = 1, salt = 0): THREE.BufferGeometry {
@@ -651,6 +873,7 @@ export class World3D {
   private weatherIndex = 0;
   private lightningFlash = 0;
   private weatherZones: WeatherZoneSystem | null = null;
+  private grassField: GrassField | null = null;
   private weatherSyncAcc = 0;
   private weatherLerpSky = new THREE.Color();
   private weatherLerpHemi = new THREE.Color();
@@ -765,6 +988,8 @@ export class World3D {
   private homeThemeFxRoot = new THREE.Group();
   private pvpOrbField: THREE.Group | null = null;
   private walkFogOrbs: THREE.Group | null = null;
+  /** Animated ocean rim mats (uTime updated each frame on start). */
+  private oceanShoreMats: THREE.ShaderMaterial[] = [];
   /** Throttle open-world distance cull — every-frame show/hide while sprinting was a hitch storm. */
   private openCullAcc = 0;
   private woodlandFx: THREE.Group | null = null;
@@ -840,56 +1065,75 @@ export class World3D {
       this.renderer.setPixelRatio(Math.min(devicePixelRatio, gq.worldDpr));
       this.renderer.shadowMap.enabled = gq.shadowMapEnabled;
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      this.renderer.toneMappingExposure = 1.08;
     }
     this.renderer.domElement.style.touchAction = "none";
     canvasParent.appendChild(this.renderer.domElement);
+    if (import.meta.env.DEV) (window as any).__dbg = { scene: this.scene, renderer: this.renderer };
 
-    this.hemiLight = new THREE.HemisphereLight(0xfff0d8, 0x4a5a48, 1.15);
+    this.hemiLight = new THREE.HemisphereLight(0xfff0d8, 0x4a5a48, 1.05);
     this.scene.add(this.hemiLight);
-    this.sunLight = new THREE.DirectionalLight(0xffe2a8, 0.95);
-    this.sunLight.position.set(6, 14, 5);
-    {
-      const gq = graphicsProfile();
-      this.sunLight.castShadow = gq.shadowMapEnabled;
-      this.sunLight.shadow.mapSize.set(gq.shadowMapSize, gq.shadowMapSize);
-    }
+    this.sunLight = new THREE.DirectionalLight(0xffe2a8, 1.15);
+    this.sunLight.position.set(12, 22, 10);
     this.scene.add(this.sunLight);
+    this.scene.add(this.sunLight.target);
+    this.configureSunShadows(graphicsProfile());
     this.applyWeather("day", true);
 
-    // Open-world start ground — covers walk bounds + outer fog band
-    const gw =
-      TOWN_BOUNDS.maxX - TOWN_BOUNDS.minX + TOWN_FOG_BAND * 2 + 8;
-    const gd =
-      TOWN_BOUNDS.maxZ - TOWN_BOUNDS.minZ + TOWN_FOG_BAND * 2 + 8;
-    const groundGeo = new THREE.PlaneGeometry(gw, gd, 1, 1);
+    // Open-world start ground — only the filled playable rim (ocean starts at the shore)
+    const edge = PLAYABLE_EDGE_BOUNDS;
+    const gw = edge.maxX - edge.minX;
+    const gd = edge.maxZ - edge.minZ;
+    const gq = graphicsProfile();
+    const mobile = isMobileDevice();
+    // Gentle undulation (not mountains) — breaks the flat green sheet
+    const segs = mobile || gq.tier === "low" ? 36 : 64;
+    const groundGeo = new THREE.PlaneGeometry(gw, gd, segs, segs);
+    this.applyHubGroundRelief(groundGeo, gw, gd);
     const groundMap = this.makeHubGroundTexture();
-    const repeat = Math.max(8, Math.min(48, Math.round(Math.max(gw, gd) / 12)));
+    // Tighter tiles so meadow detail reads at walking distance
+    const repeat = Math.max(14, Math.min(48, Math.round(Math.max(gw, gd) / 6)));
+    const aniso = Math.min(gq.tier === "low" ? 4 : 8, mobile ? 2 : 8);
     groundMap.wrapS = groundMap.wrapT = THREE.RepeatWrapping;
     groundMap.repeat.set(repeat, repeat);
     groundMap.colorSpace = THREE.SRGBColorSpace;
-    // Basic on Low — MeshStandard over a ~450u ground plane melts desktop fill-rate
-    const groundMat =
-      graphicsProfile().tier === "low"
-        ? new THREE.MeshBasicMaterial({ color: 0xffffff, map: groundMap })
-        : new THREE.MeshStandardMaterial({
-            color: 0xffffff,
-            map: groundMap,
-            roughness: 0.96,
-            metalness: 0.02,
-          });
+    groundMap.magFilter = THREE.LinearFilter;
+    groundMap.minFilter = THREE.LinearMipmapLinearFilter;
+    groundMap.generateMipmaps = true;
+    groundMap.anisotropy = aniso;
+    const groundNormal = this.makeHubGroundNormalMap();
+    groundNormal.wrapS = groundNormal.wrapT = THREE.RepeatWrapping;
+    groundNormal.repeat.set(repeat, repeat);
+    groundNormal.magFilter = THREE.LinearFilter;
+    groundNormal.minFilter = THREE.LinearMipmapLinearFilter;
+    groundNormal.generateMipmaps = true;
+    groundNormal.anisotropy = aniso;
+    const groundMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: groundMap,
+      normalMap: groundNormal,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughness: 0.92,
+      metalness: 0,
+    });
     this.ground = new THREE.Mesh(groundGeo, groundMat);
     this.ground.rotation.x = -Math.PI / 2;
     this.ground.position.set(
-      (TOWN_BOUNDS.minX + TOWN_BOUNDS.maxX) / 2,
+      (edge.minX + edge.maxX) / 2,
       0,
-      (TOWN_BOUNDS.minZ + TOWN_BOUNDS.maxZ) / 2
+      (edge.minZ + edge.maxZ) / 2
     );
-    this.ground.receiveShadow = false;
+    this.ground.receiveShadow = true;
+    this.ground.castShadow = false;
     this.scene.add(this.ground);
-    // Prefer Blender tile if present; keep procedural map as fallback
-    void this.tryLoadHubGroundTexture(groundMap);
+    // Prefer authored tiles; keep procedural maps as fallback
+    void this.tryLoadHubGroundTexture(groundMap, groundNormal);
     this.weatherZones = new WeatherZoneSystem(this.scene, this.ground);
     this.weatherZones.nodeMeshesGet = (id) => this.nodeMeshes.get(id);
+    // Clear any leftover whole-map grass snow tint from older builds
+    this.weatherZones.onSnowCover = () => this.grassField?.setSnowCover(0);
+    this.grassField?.setSnowCover(0);
     this.scene.add(this.startDecor);
     this.homeFurniRoot.name = "homeFurniRoot";
     this.scene.add(this.homeFurniRoot);
@@ -930,8 +1174,11 @@ export class World3D {
     if (this.woodlandFx) this.woodlandFx.visible = false;
     // Cave / PVP / Ember décor deferred until first enterArea (see ensure*DecorBuilt)
     this.rebuildWaterMeshes(defaultWaterBodies());
+    clearPropPreparedCache();
     this.spawnNodes();
     this.buildStartNatureScatter();
+    this.buildStartDarkNatureScatter();
+    this.buildGrassField();
     // Honour saved water bodies from map layout (after nodes exist)
     this.syncWaterFromNodes();
     this.syncWaterGizmoVisibility();
@@ -943,6 +1190,7 @@ export class World3D {
     // Player — KayKit Adventurers
     this.player = createPlayerModel(DEFAULT_APPEARANCE);
     enhancePlayerWithKayKit(this.player, DEFAULT_APPEARANCE);
+    this.applyObjectShadows(this.player, true);
     this.scene.add(this.player);
     this.weaponEditor = new WeaponPoseEditor({
       getTarget: () => (this.player.userData.heldWeapon as THREE.Object3D | undefined) ?? null,
@@ -2421,6 +2669,107 @@ export class World3D {
   private nodesByIdCache = new Map<string, WorldNode>();
   private nodesFrameGen = 0;
 
+  private perfFlags = new Set<string>();
+  private perfBasicMat: THREE.MeshBasicMaterial | null = null;
+  private perfBasePixelRatio = 0;
+
+  /** ?perf overlay A/B switches — measure what each category costs on THIS GPU. */
+  perfToggle(kind: string): boolean {
+    if (this.perfFlags.has(kind)) this.perfFlags.delete(kind);
+    else this.perfFlags.add(kind);
+    const on = this.perfFlags.has(kind);
+    if (kind === "flat") {
+      this.perfBasicMat ??= new THREE.MeshBasicMaterial({ color: 0x889988 });
+      this.scene.overrideMaterial = on ? this.perfBasicMat : null;
+    }
+    if (kind === "res") {
+      if (!this.perfBasePixelRatio) this.perfBasePixelRatio = this.renderer.getPixelRatio();
+      this.renderer.setPixelRatio(on ? this.perfBasePixelRatio * 0.5 : this.perfBasePixelRatio);
+    }
+    if (kind === "ground") this.ground.visible = !on;
+    if (!on) {
+      this.scene.traverse((o) => {
+        if (o.userData.__perfHid === kind) {
+          o.visible = true;
+          delete o.userData.__perfHid;
+        }
+      });
+    }
+    return on;
+  }
+
+  private perfApplyHides() {
+    const f = this.perfFlags;
+    if (!f.has("skin") && !f.has("transp") && !f.has("lights") && !f.has("props")) return;
+    this.scene.traverse((o) => {
+      const sm = o as THREE.SkinnedMesh;
+      const mesh = o as THREE.Mesh;
+      let hide: string | null = null;
+      if (f.has("skin") && sm.isSkinnedMesh) hide = "skin";
+      else if (f.has("lights") && (o as THREE.Light).isLight && (o as THREE.PointLight).isPointLight) hide = "lights";
+      else if (f.has("transp") && mesh.isMesh) {
+        const ms = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        if (ms.some((m) => m && m.transparent)) hide = "transp";
+      } else if (f.has("props") && mesh.isMesh && !sm.isSkinnedMesh && mesh !== this.ground) {
+        let a: THREE.Object3D | null = o;
+        let isNode = false;
+        while (a && a !== this.scene) {
+          if (a.userData && a.userData.nodeId) isNode = true;
+          a = a.parent;
+        }
+        if (isNode) hide = "props";
+      }
+      if (hide && o.visible) {
+        o.visible = false;
+        o.userData.__perfHid = hide;
+      }
+    });
+  }
+
+  /** Diagnostics for the ?perf overlay — GPU string, draw calls, triangles. */
+  perfSnapshot() {
+    this.perfApplyHides();
+    let skinned = 0;
+    let transparent = 0;
+    let meshes = 0;
+    let pointLights = 0;
+    this.scene.traverse((o) => {
+      let v = o.visible;
+      for (let p = o.parent; v && p; p = p.parent) if (!p.visible) v = false;
+      if (!v) return;
+      const mesh = o as THREE.Mesh;
+      if ((o as THREE.PointLight).isPointLight) pointLights++;
+      if (!mesh.isMesh) return;
+      meshes++;
+      if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) skinned++;
+      const ms = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      if (ms.some((m) => m && m.transparent)) transparent++;
+    });
+    const gl = this.renderer.getContext();
+    let gpu = "unknown";
+    try {
+      const ext = gl.getExtension("WEBGL_debug_renderer_info");
+      if (ext) gpu = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL));
+    } catch {
+      /* */
+    }
+    const info = this.renderer.info;
+    return {
+      gpu,
+      meshes,
+      skinned,
+      transparent,
+      pointLights,
+      flags: [...this.perfFlags].join(","),
+      calls: info.render.calls,
+      tris: info.render.triangles,
+      geoms: info.memory.geometries,
+      texs: info.memory.textures,
+      w: this.renderer.domElement.width,
+      h: this.renderer.domElement.height,
+    };
+  }
+
   allNodes(): WorldNode[] {
     if (this.nodesFrameCache) return this.nodesFrameCache;
     const raw = filterNodesForMapMode(nodesForArea(this.areaId), this.mapMode);
@@ -3801,6 +4150,7 @@ export class World3D {
     this.respawnAreaNodes();
     this.syncWaterFromNodes();
     this.rebuildWeatherZones();
+    this.buildGrassField();
   }
 
   /** Rebuild meshes for the current area from layout + static lists. */
@@ -5450,6 +5800,7 @@ export class World3D {
     this.syncMultiCombatGizmoVisibility();
     this.syncXpZoneGizmoVisibility();
     this.startDecor.visible = area === "start";
+    if (this.grassField) this.grassField.root.visible = area === "start";
     if (template === "forest" || template === "farmstead") {
       this.rebuildWoodlandFx(template === "farmstead" ? "farmstead" : "forest");
       if (this.woodlandFx) this.woodlandFx.visible = true;
@@ -7909,10 +8260,9 @@ export class World3D {
           { x: pair[0].x, z: pair[0].z, w: b.width, id: b.id, rotY: ry, idx: 0 },
           { x: pair[1].x, z: pair[1].z, w: b.width, id: b.id, rotY: ry, idx: 1 },
         ];
-        let joinedEnds = 0;
-        for (const ei of endInfos) {
-          if (joined.has(endKey(ei))) joinedEnds++;
-        }
+        const join0 = joined.has(endKey(endInfos[0]!));
+        const join1 = joined.has(endKey(endInfos[1]!));
+        let joinedEnds = (join0 ? 1 : 0) + (join1 ? 1 : 0);
         // Overshoot into joins so the channel meets corners without a blend disc
         const overshoot = joinedEnds > 0 ? 0.42 : 0.12;
         const water = new THREE.Mesh(
@@ -7934,13 +8284,23 @@ export class World3D {
           group.add(cap);
         }
 
-        const bankLen = Math.max(0.6, b.length - (joinedEnds > 0 ? 0.55 : 0.15));
-        const bankN = new THREE.Mesh(new THREE.PlaneGeometry(bankLen, 0.28), bankMat);
-        bankN.rotation.x = -Math.PI / 2;
-        bankN.position.set(0, 0.045, b.width / 2 + 0.14);
+        // Raised stone rims — full length (only trim the joined tip). Thin flat
+        // planes used to vanish into the grass by the market stalls.
+        const trim0 = join0 ? 0.35 : 0.05;
+        const trim1 = join1 ? 0.35 : 0.05;
+        const bankLen = Math.max(0.8, b.length - trim0 - trim1);
+        const bankX = (trim1 - trim0) * 0.5;
+        const rimH = 0.07;
+        const rimW = 0.38;
+        const rimGeo = new THREE.BoxGeometry(bankLen, rimH, rimW);
+        const bankN = new THREE.Mesh(rimGeo, bankMat);
+        bankN.position.set(bankX, rimH * 0.5, b.width / 2 + rimW * 0.45);
         bankN.renderOrder = 2;
-        const bankS = bankN.clone();
-        bankS.position.z = -(b.width / 2 + 0.14);
+        bankN.frustumCulled = false;
+        const bankS = new THREE.Mesh(rimGeo, bankMat);
+        bankS.position.set(bankX, rimH * 0.5, -(b.width / 2 + rimW * 0.45));
+        bankS.renderOrder = 2;
+        bankS.frustumCulled = false;
         group.add(bankN, bankS);
         this.startDecor.add(group);
       }
@@ -8006,13 +8366,37 @@ export class World3D {
     return this.weatherZones?.getActiveLabel() ?? "";
   }
 
+  private tickGrassField(dt: number) {
+    if (!this.grassField || this.areaId !== "start") return;
+    const px = this.player.position.x;
+    const pz = this.player.position.z;
+    const walkers: { x: number; z: number; moving: boolean }[] = [
+      { x: px, z: pz, moving: !!this.moveTarget },
+    ];
+    // Nearby remotes only — full NPC scan was burning frame time for grass lean
+    for (const remote of this.remotePlayers.values()) {
+      if (remote.area !== "start" || !remote.root.visible) continue;
+      const p = remote.root.position;
+      if (Math.hypot(p.x - px, p.z - pz) > 14) continue;
+      const gap = Math.hypot(remote.target.x - p.x, remote.target.z - p.z);
+      walkers.push({ x: p.x, z: p.z, moving: gap > 0.08 });
+      if (walkers.length >= 6) break;
+    }
+    this.grassField.tick(dt, walkers);
+  }
+
   private tickWeather(dt: number) {
+    this.tickGrassField(dt);
     const caveOrPvp = isCaveArea(this.areaId) || this.areaId === "pvp";
     // Local map-editor weather spheres — work on start AND caves/dungeons/crypt/maze
     const zoneTheme =
       this.weatherZones?.tick(
         dt,
-        { x: this.player.position.x, z: this.player.position.z },
+        {
+          x: this.player.position.x,
+          z: this.player.position.z,
+          yaw: this.player.rotation.y,
+        },
         { editMode: this.weatherEditMode, enabled: true }
       ) ?? null;
     // Sync weather gizmo centres — full layout rematerialize only while editing
@@ -8722,6 +9106,12 @@ export class World3D {
       this.treeChopCap.set(nodeId, cap);
       return cap;
     }
+    // Deadfall: exactly one normal log then stump vanishes
+    if (String(node?.meta?.tree ?? "") === "dead") {
+      cap = 1;
+      this.treeChopCap.set(nodeId, cap);
+      return cap;
+    }
     const hard = Math.max(6, Number(node?.meta?.maxChops ?? TREE_MAX_CHOPS));
     cap = 6 + Math.floor(Math.random() * (hard - 5)); // 6..hard
     this.treeChopCap.set(nodeId, cap);
@@ -8768,83 +9158,227 @@ export class World3D {
   }
 
   private buildStartMapZones() {
-    const addPad = (
-      w: number,
-      d: number,
-      x: number,
-      z: number,
-      color: number,
-      y = 0.012
-    ) => {
-      const mesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(w, d),
-        new THREE.MeshStandardMaterial({ color, roughness: 0.95, metalness: 0.02 })
-      );
-      mesh.rotation.x = -Math.PI / 2;
-      mesh.position.set(x, y, z);
-      this.startDecor.add(mesh);
-    };
-    // Spawn clearing
-    addPad(6.5, 5.5, 0, 0, 0x5a6358, 0.01);
-    // Workshop (west plaza — open air)
-    addPad(6.5, 5, -9.5, -2.2, 0x4a4540, 0.014);
-    // Woodland
-    addPad(7.5, 9, -8, 4, 0x3d5240, 0.013);
-    // West quarry (ores)
-    addPad(5.5, 7.5, -12, 3.5, 0x5a5852, 0.014);
-    // Mining ledge (east)
-    addPad(6.5, 6.5, 8, 3.5, 0x5a5852, 0.013);
-    // Fishing bank (pond)
-    addPad(5, 4, -1, 6.2, 0x45564c, 0.013);
-    // River bank (full south span)
-    addPad(24, 3.2, 0, -7.6, 0x3d5248, 0.013);
-    // Combat yard (expanded north)
-    addPad(10, 12, 3, 13.5, 0x4a4844, 0.013);
-    // No full-map wilderness pad — that MeshStandard plane covered the whole
-    // 10× start bounds and tanked open-world FPS (ground already tints the land).
+    // Zone floor pads removed — they sat as hard grey/dirt slabs on the grass.
   }
 
-  /** Procedural tileable grass — used until Blender drops textures/world/grass_repeat.png */
+  /** Soft height undulation so the hub floor isn't a billiard table. */
+  private applyHubGroundRelief(geo: THREE.PlaneGeometry, gw: number, gd: number) {
+    const pos = geo.attributes.position as THREE.BufferAttribute;
+    const hash = (x: number, z: number, s: number) => {
+      let n = ((x * 374761393) + (z * 668265263) + s * 127412617) | 0;
+      n = (n ^ (n >>> 13)) * 127412617;
+      return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+    };
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i); // plane XY before rot — y maps to world Z
+      const nx = (x / Math.max(1, gw)) * 18;
+      const nz = (y / Math.max(1, gd)) * 18;
+      const h =
+        (hash((nx * 2) | 0, (nz * 2) | 0, 3) - 0.5) * 0.11 +
+        (hash((nx * 5) | 0, (nz * 5) | 0, 7) - 0.5) * 0.05 +
+        (hash((nx * 11) | 0, (nz * 11) | 0, 11) - 0.5) * 0.02;
+      pos.setZ(i, h);
+    }
+    pos.needsUpdate = true;
+    geo.computeVertexNormals();
+  }
+
+  private groundNoiseHash(x: number, y: number, s: number) {
+    let n = ((x * 374761393) + (y * 668265263) + s * 127412617) | 0;
+    n = (n ^ (n >>> 13)) * 127412617;
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+  }
+
+  private groundSmoothNoise(x: number, y: number, s: number) {
+    const x0 = Math.floor(x);
+    const y0 = Math.floor(y);
+    const fx = x - x0;
+    const fy = y - y0;
+    const u = fx * fx * (3 - 2 * fx);
+    const v = fy * fy * (3 - 2 * fy);
+    const a = this.groundNoiseHash(x0, y0, s);
+    const b = this.groundNoiseHash(x0 + 1, y0, s);
+    const c = this.groundNoiseHash(x0, y0 + 1, s);
+    const d = this.groundNoiseHash(x0 + 1, y0 + 1, s);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  }
+
+  private groundFbm(x: number, y: number, s: number, oct = 4) {
+    let amp = 0.55;
+    let freq = 1;
+    let sum = 0;
+    let norm = 0;
+    for (let i = 0; i < oct; i++) {
+      sum += this.groundSmoothNoise(x * freq, y * freq, s + i * 17) * amp;
+      norm += amp;
+      amp *= 0.5;
+      freq *= 2.05;
+    }
+    return sum / Math.max(0.001, norm);
+  }
+
+  /**
+   * Rich meadow albedo (fallback). Prefer grass_repeat.png when present.
+   */
   private makeHubGroundTexture(): THREE.CanvasTexture {
-    const size = 128;
+    const size = 256;
     const canvas = document.createElement("canvas");
     canvas.width = size;
     canvas.height = size;
     const ctx = canvas.getContext("2d")!;
-    ctx.fillStyle = "#4a5a3e";
-    ctx.fillRect(0, 0, size, size);
-    for (let i = 0; i < 900; i++) {
-      const x = (i * 47) % size;
-      const y = (i * 91) % size;
-      const g = 70 + ((i * 13) % 50);
-      const r = 40 + ((i * 7) % 30);
-      const b = 28 + ((i * 3) % 22);
-      ctx.fillStyle = `rgb(${r},${g},${b})`;
-      ctx.fillRect(x, y, 1 + (i % 3), 1 + ((i * 2) % 3));
+    const img = ctx.createImageData(size, size);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const u = x / size;
+        const v = y / size;
+        const macro = this.groundFbm(u * 3.2, v * 3.2, 11, 4);
+        const mid = this.groundFbm(u * 11, v * 11, 29, 3);
+        const micro = this.groundFbm(u * 42, v * 42, 47, 2);
+        const dirt = this.groundFbm(u * 6.5 + 2.1, v * 6.5 - 1.4, 71, 3);
+        const blade = this.groundFbm(u * 28, v * 9, 88, 2);
+        const dirtMask = Math.max(0, dirt - 0.62) * 2.4;
+        const speck = this.groundNoiseHash(x, y, 13);
+        let r = 74 + macro * 28 + mid * 18 + micro * 10;
+        let g = 118 + macro * 36 + mid * 22 + micro * 14 + blade * 10;
+        let b = 42 + macro * 14 + mid * 10 + micro * 6;
+        r -= mid * 6;
+        g += (1 - mid) * 4;
+        if (dirtMask > 0) {
+          r = r * (1 - dirtMask) + (98 + micro * 20) * dirtMask;
+          g = g * (1 - dirtMask) + (78 + micro * 12) * dirtMask;
+          b = b * (1 - dirtMask) + (44 + micro * 8) * dirtMask;
+        }
+        const streak = (this.groundSmoothNoise(u * 64, v * 18, 101) - 0.5) * 14;
+        r += streak * 0.35;
+        g += streak * 0.7;
+        b += streak * 0.2;
+        if (speck > 0.9975) {
+          r = 78;
+          g = 64;
+          b = 38;
+        } else if (speck > 0.994) {
+          r = Math.min(255, r + 10);
+          g = Math.min(255, g + 14);
+          b = Math.min(255, b + 4);
+        }
+        if (this.groundNoiseHash(x, y, 21) > 0.995) {
+          r = Math.min(255, r + 6);
+          g = Math.min(255, g + 22);
+          b = Math.min(255, b + 2);
+        }
+        const i = (y * size + x) * 4;
+        img.data[i] = Math.max(0, Math.min(255, r | 0));
+        img.data[i + 1] = Math.max(0, Math.min(255, g | 0));
+        img.data[i + 2] = Math.max(0, Math.min(255, b | 0));
+        img.data[i + 3] = 255;
+      }
     }
-    for (let i = 0; i < 40; i++) {
-      ctx.fillStyle = i % 2 === 0 ? "#5c4a32" : "#3a4830";
-      ctx.fillRect((i * 19) % size, (i * 37) % size, 4, 3);
-    }
+    ctx.putImageData(img, 0, 0);
     const tex = new THREE.CanvasTexture(canvas);
     tex.needsUpdate = true;
-    tex.anisotropy = 4;
+    tex.magFilter = THREE.LinearFilter;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.generateMipmaps = true;
+    tex.anisotropy = Math.min(8, isMobileDevice() ? 2 : 8);
     return tex;
   }
 
-  /** Swap in Blender tile when present (non-blocking). */
-  private tryLoadHubGroundTexture(target: THREE.Texture) {
+  /** Procedural normal map matching the meadow albedo (fallback). */
+  private makeHubGroundNormalMap(): THREE.CanvasTexture {
+    const size = 256;
+    const canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext("2d")!;
+    const img = ctx.createImageData(size, size);
+    const h = new Float32Array(size * size);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const u = x / size;
+        const v = y / size;
+        const macro = this.groundFbm(u * 3.2, v * 3.2, 11, 4);
+        const mid = this.groundFbm(u * 11, v * 11, 29, 3);
+        const blade = this.groundFbm(u * 28, v * 9, 88, 2);
+        const dirt = this.groundFbm(u * 6.5 + 2.1, v * 6.5 - 1.4, 71, 3);
+        const dirtMask = Math.max(0, dirt - 0.62) * 2.4;
+        h[y * size + x] = Math.max(
+          0,
+          Math.min(1, 0.45 + macro * 0.28 + mid * 0.18 + blade * 0.12 - dirtMask * 0.2)
+        );
+      }
+    }
+    const strength = 3.2;
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const xm = (x + size - 1) % size;
+        const xp = (x + 1) % size;
+        const ym = (y + size - 1) % size;
+        const yp = (y + 1) % size;
+        const dx = (h[y * size + xp]! - h[y * size + xm]!) * strength;
+        const dy = (h[yp * size + x]! - h[ym * size + x]!) * strength;
+        let nx = -dx;
+        let ny = -dy;
+        let nz = 1;
+        const len = Math.hypot(nx, ny, nz) || 1;
+        nx /= len;
+        ny /= len;
+        nz /= len;
+        const i = (y * size + x) * 4;
+        img.data[i] = ((nx * 0.5 + 0.5) * 255) | 0;
+        img.data[i + 1] = ((ny * 0.5 + 0.5) * 255) | 0;
+        img.data[i + 2] = ((nz * 0.5 + 0.5) * 255) | 0;
+        img.data[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.needsUpdate = true;
+    tex.magFilter = THREE.LinearFilter;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.generateMipmaps = true;
+    tex.anisotropy = Math.min(8, isMobileDevice() ? 2 : 8);
+    return tex;
+  }
+
+  /** Swap in authored meadow tiles when present (cache-busted). */
+  private tryLoadHubGroundTexture(albedoTarget: THREE.Texture, normalTarget: THREE.Texture) {
     const loader = new THREE.TextureLoader();
+    const aniso = Math.min(8, isMobileDevice() ? 2 : 8);
     loader.load(
-      "/textures/world/grass_repeat.png",
+      "/textures/world/grass_repeat.png?v=4",
       (tex) => {
         tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-        tex.repeat.copy((target as THREE.Texture).repeat);
+        tex.repeat.copy(albedoTarget.repeat);
         tex.colorSpace = THREE.SRGBColorSpace;
-        tex.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy?.() ?? 4);
-        const mat = this.ground.material as THREE.MeshBasicMaterial | THREE.MeshStandardMaterial;
+        tex.magFilter = THREE.LinearFilter;
+        tex.minFilter = THREE.LinearMipmapLinearFilter;
+        tex.generateMipmaps = true;
+        tex.anisotropy = aniso;
+        const mat = this.ground.material as THREE.MeshStandardMaterial;
         const old = mat.map;
         mat.map = tex;
+        mat.needsUpdate = true;
+        old?.dispose?.();
+      },
+      undefined,
+      () => {
+        /* keep procedural */
+      }
+    );
+    loader.load(
+      "/textures/world/grass_normal.png?v=4",
+      (tex) => {
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.copy(normalTarget.repeat);
+        tex.magFilter = THREE.LinearFilter;
+        tex.minFilter = THREE.LinearMipmapLinearFilter;
+        tex.generateMipmaps = true;
+        tex.anisotropy = aniso;
+        const mat = this.ground.material as THREE.MeshStandardMaterial;
+        const old = mat.normalMap;
+        mat.normalMap = tex;
+        mat.normalScale?.set(0.95, 0.95);
         mat.needsUpdate = true;
         old?.dispose?.();
       },
@@ -8856,136 +9390,277 @@ export class World3D {
   }
 
   /**
-   * Cheap KayKit grass/bush/rock scatter on the hub (Blender can replace via models/world/).
-   * Avoids plaza / pond / spawn; cullTight so distance-hide still applies.
+   * Landmark grass + 3D ground litter.
+   * Open ground → tall meadow grass; dense pockets (trees/buildings/portals) →
+   * short grass + gravel / dirt / rocks so the floor reads in 3D.
+   */
+  private buildGrassField() {
+    this.grassField?.clear();
+    if (!this.grassField) {
+      this.grassField = new GrassField();
+      this.scene.add(this.grassField.root);
+    }
+    const patches: GrassPatchSpec[] = [];
+    const litter: GroundLitterSpec[] = [];
+    const seen = new Set<string>();
+    const add = (p: GrassPatchSpec, key?: string) => {
+      const k = key ?? `${p.x.toFixed(1)},${p.z.toFixed(1)},${p.style ?? "n"}`;
+      if (seen.has(k)) return;
+      seen.add(k);
+      patches.push(p);
+    };
+    const addLitter = (p: GroundLitterSpec, key: string) => {
+      if (seen.has(key)) return;
+      seen.add(key);
+      litter.push(p);
+    };
+
+    const denseAnchors: { x: number; z: number; heavy: boolean }[] = [];
+
+    for (const node of this.allNodes()) {
+      if ((node.meta?.area as string | undefined) && node.meta?.area !== "start") continue;
+      const mesh = this.nodeMeshes.get(node.id);
+      const x = mesh?.position.x ?? node.x;
+      const z = mesh?.position.z ?? node.z;
+
+      if (node.kind === "tree") {
+        add({ x, z, count: 18, radius: 1.7, style: "short" }, `tree:${node.id}`);
+        addLitter({ x, z, count: 22, radius: 2.4, kind: "mixed" }, `treeLit:${node.id}`);
+        denseAnchors.push({ x, z, heavy: false });
+        continue;
+      }
+      if (node.meta?.orbTree) {
+        const tint = Number(node.meta.leafHex);
+        add(
+          {
+            x,
+            z,
+            count: 16,
+            radius: 1.6,
+            style: "orb",
+            tintHex: Number.isFinite(tint) ? tint : 0x6ecf5a,
+          },
+          `orbTree:${node.id}`
+        );
+        addLitter({ x, z, count: 14, radius: 2.0, kind: "gravel" }, `orbLit:${node.id}`);
+        denseAnchors.push({ x, z, heavy: false });
+        continue;
+      }
+      if (node.meta?.sparkleGrass) {
+        add({ x, z, count: 18, radius: 1.6, style: "orb", tintHex: 0xa8ff66 }, `sparkle:${node.id}`);
+        continue;
+      }
+
+      const zone = String(node.meta?.zone ?? "");
+      const weather = String(node.meta?.weatherZone ?? "");
+      const kind = String(node.kind ?? "");
+      // Crypt Gate / night path — denser short grass + gravel
+      if (node.id === "dungeon_portal" || zone === "dungeon_crypt" || weather === "night") {
+        add({ x, z, count: 36, radius: 3.0, style: "short" }, `night:${node.id}`);
+        add({ x: x + 1.4, z: z - 1.1, count: 14, radius: 1.5, style: "orb", tintHex: 0x88c8ff }, `nightOrb:${node.id}`);
+        addLitter({ x, z, count: 40, radius: 3.6, kind: "mixed" }, `nightLit:${node.id}`);
+        denseAnchors.push({ x, z, heavy: true });
+        continue;
+      }
+      if (
+        zone === "ember_sphere" ||
+        zone === "cinder_den" ||
+        zone === "drake_cave" ||
+        zone === "obsidian_lair" ||
+        zone === "shade_cave" ||
+        zone === "forest" ||
+        zone === "gooblob_cave" ||
+        zone === "gooblob_hideout" ||
+        zone === "mage_cave"
+      ) {
+        add({ x, z, count: 22, radius: 2.2, style: "short" }, `portal:${node.id}`);
+        addLitter({ x, z, count: 34, radius: 3.0, kind: "mixed" }, `portalLit:${node.id}`);
+        denseAnchors.push({ x, z, heavy: true });
+        continue;
+      }
+      // Buildings / stalls / props — gravel & dirt pockets
+      if (
+        kind === "building" ||
+        kind === "shop" ||
+        kind === "prop" ||
+        kind === "npc" ||
+        node.meta?.building ||
+        node.meta?.shop
+      ) {
+        addLitter({ x, z, count: 18, radius: 2.2, kind: "gravel" }, `propLit:${node.id}`);
+        if ((node.id.length + (x | 0)) % 3 === 0) {
+          addLitter({ x: x + 0.8, z: z - 0.6, count: 8, radius: 1.4, kind: "dirt" }, `propDirt:${node.id}`);
+        }
+        denseAnchors.push({ x, z, heavy: false });
+      }
+    }
+
+    // Tall meadow grass across open ground (skip water + dense anchors)
+    const openStep = 12;
+    const b = PLAYABLE_EDGE_BOUNDS;
+    for (let x = b.minX + 6; x < b.maxX - 6; x += openStep) {
+      for (let z = b.minZ + 6; z < b.maxZ - 6; z += openStep) {
+        if (isInWater(x, z, 1.2)) continue;
+        let nearDense = false;
+        for (const a of denseAnchors) {
+          if (Math.hypot(a.x - x, a.z - z) < (a.heavy ? 5.5 : 4.0)) {
+            nearDense = true;
+            break;
+          }
+        }
+        if (nearDense) continue;
+        const jx = x + (((x * 17 + z * 31) % 7) - 3) * 0.35;
+        const jz = z + (((x * 13 + z * 19) % 7) - 3) * 0.35;
+        add({ x: jx, z: jz, count: 34, radius: 5.0, style: "tall" }, `open:${x | 0}:${z | 0}`);
+      }
+    }
+
+    // Hub plaza meadows (slightly shorter so paths stay readable)
+    add({ x: 0, z: 0, count: 28, radius: 3.6, style: "normal" }, "meadow:spawn");
+    add({ x: -6, z: 4, count: 22, radius: 3.0, style: "normal" }, "meadow:west");
+    add({ x: 7, z: -3, count: 22, radius: 2.8, style: "normal" }, "meadow:east");
+    add({ x: 2, z: 9, count: 20, radius: 2.6, style: "normal" }, "meadow:north");
+    addLitter({ x: 0, z: -2.5, count: 16, radius: 2.4, kind: "gravel" }, "plaza:gravel");
+    addLitter({ x: 4.5, z: 2.5, count: 12, radius: 2.0, kind: "dirt" }, "plaza:dirt");
+
+    const tall = patches.filter((p) => p.style === "tall");
+    const short = patches.filter((p) => p.style === "short");
+    const orbs = patches.filter((p) => p.style === "orb");
+    const normal = patches.filter((p) => !p.style || p.style === "normal");
+    const picked = [
+      ...tall.slice(0, 48),
+      ...short.slice(0, 36),
+      ...normal.slice(0, 20),
+      ...orbs.slice(0, 20),
+    ];
+    const litPick = litter.slice(0, 90);
+    this.grassField.rebuildFromPatches(picked, litPick);
+    this.grassField.root.visible = this.areaId === "start";
+  }
+
+  /**
+   * Procedural bush scatter disabled — MegaKit bushes only appear where Brad
+   * placed them on the map (prop nodes). Auto-cloning around every tree/grass
+   * patch made the hub look randomly filled.
    */
   private buildStartNatureScatter() {
-    const catalog = natureScatterKaykit();
-    if (!catalog.length) return;
+    /* no-op: map-placed bushes only */
+  }
+
+  /**
+   * Dead trees + mushrooms clustered at night / crypt / cave mouths on the hub.
+   */
+  private buildStartDarkNatureScatter() {
+    const dead = darkNatureDeadTrees();
+    const shrooms = darkNatureMushrooms();
+    if (!dead.length && !shrooms.length) return;
+
+    const darkZones = new Set([
+      "dungeon_crypt",
+      "bat_cave",
+      "shade_cave",
+      "mage_cave",
+      "gooblob_cave",
+      "gooblob_hideout",
+      "ember_sphere",
+      "cinder_den",
+      "drake_cave",
+      "obsidian_lair",
+      "forest",
+    ]);
+    const anchors: { x: number; z: number; id: string; heavy: boolean }[] = [];
+    for (const node of this.allNodes()) {
+      if ((node.meta?.area as string | undefined) && node.meta?.area !== "start") continue;
+      const mesh = this.nodeMeshes.get(node.id);
+      const x = mesh?.position.x ?? node.x;
+      const z = mesh?.position.z ?? node.z;
+      const zone = String(node.meta?.zone ?? "");
+      const weather = String(node.meta?.weatherZone ?? "");
+      const sky = String(node.meta?.skyMode ?? "");
+      const heavy =
+        node.id === "dungeon_portal" ||
+        zone === "dungeon_crypt" ||
+        weather === "night" ||
+        zone === "shade_cave" ||
+        zone === "bat_cave";
+      if (
+        heavy ||
+        darkZones.has(zone) ||
+        weather === "fog" ||
+        (weather && sky === "dark" && (weather === "rain" || weather === "storm" || weather === "snow"))
+      ) {
+        anchors.push({ x, z, id: node.id, heavy });
+      }
+    }
+    if (!anchors.length) {
+      // Fallback near crypt gate if layout has no tagged dark nodes yet
+      anchors.push({ x: 5.5, z: 14.6, id: "dungeon_portal", heavy: true });
+    }
+
     const low = graphicsProfile().tier === "low";
     const mobile = isMobileDevice();
-    const count = mobile ? 28 : low ? 48 : 72;
-    const b = TOWN_BOUNDS;
+    const treesPer = mobile ? (low ? 1 : 2) : low ? 2 : 3;
+    const mushPer = mobile ? (low ? 2 : 3) : low ? 3 : 5;
     const pondX = FISH_POND.x;
     const pondZ = FISH_POND.z;
-    const pondR2 = (FISH_POND.radius + 1.2) ** 2;
-    for (let i = 0; i < count; i++) {
-      const seed = (i * 1103515245 + 12345) >>> 0;
-      const u = (seed & 0xffff) / 0xffff;
-      const v = ((seed >>> 16) & 0xffff) / 0xffff;
-      const x = b.minX + 1.2 + u * (b.maxX - b.minX - 2.4);
-      const z = b.minZ + 1.2 + v * (b.maxZ - b.minZ - 2.4);
-      // Clear plaza / bank / pond
-      if (x * x + z * z < 5.5 * 5.5) continue;
+    const pondR2 = (FISH_POND.radius + 1.0) ** 2;
+    let placed = 0;
+
+    const tryPlace = (
+      ax: number,
+      az: number,
+      seed: number,
+      entry: { url: string; scale: number; fitTo: number },
+      ringMin: number,
+      ringMax: number,
+      name: string
+    ) => {
+      const ang = ((seed % 628) / 100) + placed * 0.7;
+      const dist = ringMin + ((seed >>> 8) % 100) / 100 * (ringMax - ringMin);
+      const x = ax + Math.cos(ang) * dist;
+      const z = az + Math.sin(ang) * dist;
+      if (x * x + z * z < 4.5 * 4.5) return;
       const pdx = x - pondX;
       const pdz = z - pondZ;
-      if (pdx * pdx + pdz * pdz < pondR2) continue;
-      if (z > 10 && Math.abs(x - 3) < 6) continue; // combat yard
-      const entry = catalog[i % catalog.length]!;
+      if (pdx * pdx + pdz * pdz < pondR2) return;
+      if (z > 10 && Math.abs(x - 3) < 5.5) return;
       const g = new THREE.Group();
-      g.name = `natureScatter_${i}`;
+      g.name = name;
       g.position.set(x, 0, z);
       g.rotation.y = (seed % 628) / 100;
       g.userData.cullTight = true;
       g.userData.natureScatter = true;
+      g.userData.darkNature = true;
       this.startDecor.add(g);
-      const scale = entry.scale * (0.85 + ((seed >> 8) % 30) / 100);
-      schedulePropAttach(g, entry.url, { scale, fitTo: entry.kind === "grass" ? 0.7 : entry.kind === "bush" ? 1.1 : 1.2 });
+      const scale = entry.scale * (0.88 + ((seed >> 4) % 28) / 100);
+      schedulePropAttach(g, entry.url, { scale, fitTo: entry.fitTo });
       this.freezeStaticNode(g);
+      placed++;
+    };
+
+    for (let a = 0; a < anchors.length; a++) {
+      const anchor = anchors[a]!;
+      const nTrees = anchor.heavy ? treesPer + 1 : Math.max(1, treesPer - 1);
+      const nMush = anchor.heavy ? mushPer + 1 : mushPer;
+      for (let i = 0; i < nTrees && dead.length; i++) {
+        const seed = ((a * 97 + i * 131 + 4049) * 1103515245 + 12345) >>> 0;
+        const entry = dead[seed % dead.length]!;
+        tryPlace(anchor.x, anchor.z, seed, entry, 1.6, anchor.heavy ? 4.8 : 3.6, `darkDead_${anchor.id}_${i}`);
+      }
+      for (let i = 0; i < nMush && shrooms.length; i++) {
+        const seed = ((a * 53 + i * 211 + 7919) * 1103515245 + 54321) >>> 0;
+        const entry = shrooms[seed % shrooms.length]!;
+        tryPlace(anchor.x, anchor.z, seed, entry, 0.9, anchor.heavy ? 3.8 : 2.8, `darkMush_${anchor.id}_${i}`);
+      }
     }
   }
 
-  /**
-   * Fog banks just outside the walkable square — marks where players cannot walk.
-   * Hub / portals stay clear; the fog ring is beyond TOWN_BOUNDS.
-   */
   private buildWalkFogBorder() {
-    const b = TOWN_BOUNDS;
-    const band = TOWN_FOG_BAND;
-    const cx = (b.minX + b.maxX) / 2;
-    const cz = (b.minZ + b.maxZ) / 2;
-    const w = b.maxX - b.minX;
-    const d = b.maxZ - b.minZ;
-
-    // BasicMaterial — translucent Standard fog strips were a huge fill-rate hit on login.
-    const floorMat = new THREE.MeshBasicMaterial({
-      color: 0xe8eef4,
-      transparent: true,
-      opacity: 0.72,
-      depthWrite: false,
-    });
-    const wallMat = new THREE.MeshBasicMaterial({
-      color: 0xf2f6fa,
-      transparent: true,
-      opacity: 0.55,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    });
-
-    const fogOrbs = new THREE.Group();
-    fogOrbs.name = "walkFogOrbs";
-    const orbPalette = [
-      0xffffff, 0xe8eef6, 0xff66aa, 0x66ccff, 0xa8ff66, 0xcc88ff, 0xffe066, 0x8a8070, 0xa89880,
-    ];
-    const gq = graphicsProfile();
-    // Town is huge — never spawn hundreds of lit orbs (was ~300+ and melted phones)
-    const perStripCap = Math.max(3, Math.min(8, Math.floor(gq.ambientOrbBudget / 4)));
-    const sharedFogSphere = new THREE.SphereGeometry(1, 6, 5);
-    const sharedFogRock = new THREE.DodecahedronGeometry(1, 0);
-
-    const scatterOrbs = (sw: number, sd: number, x: number, z: number, count: number) => {
-      for (let i = 0; i < count; i++) {
-        const hex = orbPalette[i % orbPalette.length]!;
-        const isRock = i % 7 === 0;
-        const r = isRock ? 0.12 + Math.random() * 0.18 : 0.06 + Math.random() * 0.14;
-        // BasicMaterial — fog orbs don't need lighting math
-        const mat = new THREE.MeshBasicMaterial({
-          color: isRock ? 0x8a8070 : hex,
-          transparent: true,
-          opacity: isRock ? 0.7 : 0.5 + Math.random() * 0.3,
-          depthWrite: false,
-        });
-        const mesh = new THREE.Mesh(isRock ? sharedFogRock : sharedFogSphere, mat);
-        mesh.scale.setScalar(r);
-        mesh.position.set(
-          x + (Math.random() - 0.5) * sw * 0.9,
-          0.6 + Math.random() * 7.5,
-          z + (Math.random() - 0.5) * sd * 0.9
-        );
-        mesh.userData.phase = Math.random() * Math.PI * 2;
-        mesh.userData.spin = 0.15 + Math.random() * 0.7;
-        mesh.userData.baseY = mesh.position.y;
-        fogOrbs.add(mesh);
-      }
-    };
-
-    const addFogStrip = (sw: number, sd: number, x: number, z: number) => {
-      const floor = new THREE.Mesh(new THREE.PlaneGeometry(sw, sd), floorMat.clone());
-      floor.rotation.x = -Math.PI / 2;
-      floor.position.set(x, 0.35, z);
-      floor.name = "walkFogFloor";
-      this.startDecor.add(floor);
-      // No giant translucent haze boxes — they melted hub FPS for little visual gain.
-      // Tall soft “wall” face toward the walkable map
-      const wallH = 11;
-      const wall =
-        sw >= sd
-          ? new THREE.Mesh(new THREE.PlaneGeometry(sw * 0.98, wallH), wallMat.clone())
-          : new THREE.Mesh(new THREE.PlaneGeometry(sd * 0.98, wallH), wallMat.clone());
-      wall.position.set(x, wallH * 0.45, z);
-      if (sw < sd) wall.rotation.y = Math.PI / 2;
-      wall.name = "walkFogWall";
-      this.startDecor.add(wall);
-      scatterOrbs(sw, sd, x, z, perStripCap);
-    };
-
-    // North / south / east / west bands outside the walkable AABB
-    addFogStrip(w + band * 2, band, cx, b.maxZ + band / 2);
-    addFogStrip(w + band * 2, band, cx, b.minZ - band / 2);
-    addFogStrip(band, d, b.maxX + band / 2, cz);
-    addFogStrip(band, d, b.minX - band / 2, cz);
-    this.startDecor.add(fogOrbs);
-    this.walkFogOrbs = fogOrbs;
+    const built = buildOceanEdge();
+    this.oceanShoreMats = built.mats;
+    this.startDecor.add(built.root);
+    this.startDecor.add(built.spray);
+    this.walkFogOrbs = built.spray;
   }
 
   private spawnNodes() {
@@ -9317,19 +9992,24 @@ export class World3D {
         const leafHex = Number(node.meta.leafHex ?? 0x6ecf5a);
         const trunkHex = Number(node.meta.trunkHex ?? 0x7a4a28);
         const scale = Number(node.meta.scale ?? 1);
+        const low = graphicsProfile().tier === "low";
         const orbTree = createOrbTreeMesh({ scale, leafHex, trunkHex });
         g.add(orbTree);
-        g.userData.tickOrbTree = orbTree.userData.tickOrbTree;
-        g.userData.floatBob = true;
+        g.userData.tickOrbTree = low ? undefined : orbTree.userData.tickOrbTree;
+        // Battery Saver: freeze — no bob/tick (161 orb trees were a free FPS tax)
+        g.userData.floatBob = !low;
         return g;
       }
       const kindRaw = String(node.meta?.tree ?? "tree");
       const kind: TreeKind =
-        kindRaw === "oak" || kindRaw === "willow" || kindRaw === "maple" ? kindRaw : "tree";
+        kindRaw === "oak" || kindRaw === "willow" || kindRaw === "maple" || kindRaw === "dead"
+          ? kindRaw
+          : "tree";
       const tint = TREE_TINT[kind];
       const yawJitter = ((node.id.charCodeAt(0) + node.id.length * 17) % 628) / 100;
       g.rotation.y = yawJitter;
-      // Thin placeholder until KayKit / Blender forest GLTF mounts
+      const scaleJitter = tint.scale * (0.92 + ((node.id.charCodeAt(node.id.length - 1) || 0) % 17) / 100);
+      // Thin placeholder until MegaKit / VGE GLTF mounts (streamed by distance)
       const stub = new THREE.Mesh(
         new THREE.CylinderGeometry(0.12, 0.18, 1.2, 6),
         new THREE.MeshStandardMaterial({ color: tint.trunk, roughness: 0.92 })
@@ -9337,29 +10017,37 @@ export class World3D {
       stub.position.y = 0.6;
       stub.name = "treeStub";
       g.add(stub);
-      const scaleJitter = tint.scale * (0.92 + ((node.id.charCodeAt(node.id.length - 1) || 0) % 17) / 100);
-      const attachOpts: Parameters<typeof schedulePropAttach>[2] = { scale: scaleJitter };
-      if (tint.applyTint) {
+      g.userData.isTreeNode = true;
+      // Placed map trees only — MegaKit + VGE at this node (no random scatter)
+      const url = resolveTreeModel(kind, node.id);
+      const attachOpts: Parameters<typeof schedulePropAttach>[2] = {
+        scale: scaleJitter,
+        fitTo: TREE_FIT_SIZE[kind],
+      };
+      // Maple: soft autumn tint on CommonTree maps. VGE oak keeps authored colours.
+      if (tint.applyTint && !isVgeTreeUrl(url)) {
         attachOpts.leafTint = tint.leaf;
         attachOpts.trunkTint = tint.trunk;
       }
-      schedulePropAttach(g, resolveTreeModel(kind, node.id), attachOpts);
+      schedulePropAttach(g, url, attachOpts);
     } else if (node.kind === "prop") {
       if (node.meta?.orbTree) {
         const leafHex = Number(node.meta.leafHex ?? 0x6ecf5a);
         const trunkHex = Number(node.meta.trunkHex ?? 0x7a4a28);
         const scale = Number(node.meta.scale ?? 1);
+        const low = graphicsProfile().tier === "low";
         const orbTree = createOrbTreeMesh({ scale, leafHex, trunkHex });
         g.add(orbTree);
-        g.userData.tickOrbTree = orbTree.userData.tickOrbTree;
-        g.userData.floatBob = true;
+        g.userData.tickOrbTree = low ? undefined : orbTree.userData.tickOrbTree;
+        g.userData.floatBob = !low;
         return g;
       }
       const sparkleTone = String(node.meta?.sparkleGrass ?? "");
       if (sparkleTone === "green" || sparkleTone === "yellow" || sparkleTone === "mixed" || sparkleTone === "aqua") {
+        const low = graphicsProfile().tier === "low";
         const grass = createSparkleGrassMesh(sparkleTone as SparkleGrassTone);
         g.add(grass);
-        g.userData.tickSparkleGrass = grass.userData.tickSparkleGrass;
+        g.userData.tickSparkleGrass = low ? undefined : grass.userData.tickSparkleGrass;
         g.userData.floatBob = false;
         return g;
       }
@@ -9578,15 +10266,15 @@ export class World3D {
         });
       }
       if (node.meta?.greenFire) {
-        const gFire = new THREE.PointLight(0x4cff6a, 1.15, 7.5);
-        gFire.position.set(0, 1.15, 0);
-        g.add(gFire);
+        if (graphicsProfile().tier !== "low") {
+          const gFire = new THREE.PointLight(0x4cff6a, 1.15, 7.5);
+          gFire.position.set(0, 1.15, 0);
+          g.add(gFire);
+        }
         const flame = new THREE.Mesh(
           new THREE.SphereGeometry(0.12, 8, 8),
-          new THREE.MeshStandardMaterial({
+          new THREE.MeshBasicMaterial({
             color: 0x6dff7a,
-            emissive: 0x2a9038,
-            emissiveIntensity: 1.2,
             transparent: true,
             opacity: 0.85,
           })
@@ -9797,25 +10485,74 @@ export class World3D {
       g.userData.fishOrbs = spots;
       g.userData.fishLeapCooldown = 2 + Math.random() * 4;
     } else if (node.kind === "forge") {
-      // Furnace / smelter — stone body, chimney, fire glow + KayKit grindstone (whetstone)
-      const body = new THREE.Mesh(
-        new THREE.BoxGeometry(1.5, 1.15, 1.25),
-        new THREE.MeshStandardMaterial({ color: 0x3e3e46, roughness: 0.88 })
-      );
+      // Furnace / smelter — brick kiln, iron trim, glowing mouth + KayKit grindstone
+      const brickMap = makeFurnaceBrickTexture().clone();
+      brickMap.needsUpdate = true;
+      brickMap.repeat.set(1.4, 1.1);
+      const ironMap = makeStoveIronTexture().clone();
+      ironMap.needsUpdate = true;
+      ironMap.repeat.set(0.9, 0.7);
+      const sootMap = makeStoveSootTexture().clone();
+      sootMap.needsUpdate = true;
+      sootMap.repeat.set(1.2, 1.2);
+      const brick = new THREE.MeshStandardMaterial({
+        map: brickMap,
+        color: 0xffffff,
+        roughness: 0.92,
+        metalness: 0.05,
+      });
+      const iron = new THREE.MeshStandardMaterial({
+        map: ironMap,
+        color: 0xc0c4cc,
+        roughness: 0.48,
+        metalness: 0.62,
+      });
+      const soot = new THREE.MeshStandardMaterial({
+        map: sootMap,
+        color: 0xffffff,
+        roughness: 0.7,
+        metalness: 0.2,
+      });
+      const ember = new THREE.MeshStandardMaterial({
+        color: 0xff6a2a,
+        emissive: 0xff4400,
+        emissiveIntensity: 1.05,
+        roughness: 0.65,
+      });
+      const coal = new THREE.MeshStandardMaterial({
+        color: 0xff9944,
+        emissive: 0xff6622,
+        emissiveIntensity: 0.75,
+        roughness: 0.85,
+      });
+
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.15, 1.25), brick);
       body.position.y = 0.58;
-      const mouth = new THREE.Mesh(
-        new THREE.BoxGeometry(0.55, 0.45, 0.2),
-        new THREE.MeshStandardMaterial({ color: 0xff6a2a, emissive: 0xff4400, emissiveIntensity: 0.85 })
-      );
-      mouth.position.set(0, 0.45, 0.55);
-      const chimney = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.22, 0.28, 0.9, 8),
-        new THREE.MeshStandardMaterial({ color: 0x4a4a52, roughness: 0.8 })
-      );
-      chimney.position.set(0.35, 1.45, -0.15);
-      const glow = new THREE.PointLight(0xff6622, 0.65, 5);
-      glow.position.set(0, 0.7, 0.4);
-      g.add(body, mouth, chimney, glow);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.12, 1.36), iron);
+      base.position.y = 0.06;
+      // Arch frame around the fire mouth
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.62, 0.1), iron);
+      frame.position.set(0, 0.48, 0.62);
+      const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.42, 0.12), ember);
+      mouth.position.set(0, 0.48, 0.66);
+      const hearth = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.06, 0.28), coal);
+      hearth.position.set(0, 0.3, 0.58);
+      // Top slab + soot-stained cap
+      const top = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.1, 1.3), soot);
+      top.position.y = 1.18;
+      // Chimney stack with iron collar + lip
+      const chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 0.85, 10), brick);
+      chimney.position.set(0.38, 1.55, -0.18);
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.08, 10), iron);
+      collar.position.set(0.38, 1.18, -0.18);
+      const lip = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.22, 0.12, 10), iron);
+      lip.position.set(0.38, 2.0, -0.18);
+      // Side ash vent
+      const vent = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.06), iron);
+      vent.position.set(-0.55, 0.28, 0.64);
+      const glow = new THREE.PointLight(0xff6622, 0.85, 6);
+      glow.position.set(0, 0.55, 0.5);
+      g.add(body, base, frame, mouth, hearth, top, chimney, collar, lip, vent, glow);
       this.attachWorldProp(g, "/models/props/tools/grindstone.gltf", {
         x: -1.15,
         y: 0,
@@ -9855,24 +10592,110 @@ export class World3D {
         rotY: 1.1,
       });
     } else if (node.kind === "stove") {
-      const body = new THREE.Mesh(
-        new THREE.BoxGeometry(1.1, 0.85, 0.85),
-        new THREE.MeshStandardMaterial({ color: 0x3a3a42, roughness: 0.9 })
+      // Cast-iron cookstove — same footprint, proper door / burners / pot
+      const ironMap = makeStoveIronTexture().clone();
+      ironMap.needsUpdate = true;
+      ironMap.repeat.set(1.2, 1);
+      const sootMap = makeStoveSootTexture().clone();
+      sootMap.needsUpdate = true;
+      sootMap.repeat.set(1.4, 1.4);
+      const iron = new THREE.MeshStandardMaterial({
+        map: ironMap,
+        color: 0xffffff,
+        roughness: 0.72,
+        metalness: 0.45,
+      });
+      const soot = new THREE.MeshStandardMaterial({
+        map: sootMap,
+        color: 0xffffff,
+        roughness: 0.55,
+        metalness: 0.55,
+      });
+      const potMat = new THREE.MeshStandardMaterial({
+        color: 0x5a6570,
+        roughness: 0.4,
+        metalness: 0.55,
+      });
+      const ember = new THREE.MeshStandardMaterial({
+        color: 0xff6a28,
+        emissive: 0xff4400,
+        emissiveIntensity: 0.9,
+        roughness: 0.7,
+      });
+
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.78, 0.88), iron);
+      body.position.y = 0.48;
+      // Skirt / feet
+      const skirt = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.1, 0.94), iron);
+      skirt.position.y = 0.08;
+      for (const [lx, lz] of [
+        [-0.48, -0.34],
+        [0.48, -0.34],
+        [-0.48, 0.34],
+        [0.48, 0.34],
+      ] as const) {
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.12), iron);
+        foot.position.set(lx, 0.05, lz);
+        g.add(foot);
+      }
+      // Oven door + glowing fire window
+      const door = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.42, 0.06), iron);
+      door.position.set(0, 0.42, 0.46);
+      const window = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.22, 0.04), ember);
+      window.position.set(0, 0.42, 0.5);
+      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.04, 0.05), potMat);
+      handle.position.set(0, 0.28, 0.52);
+      // Cooktop
+      const grill = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.05, 0.78), soot);
+      grill.position.y = 0.9;
+      // Burner rings
+      const ringGeo = new THREE.TorusGeometry(0.14, 0.025, 6, 14);
+      const ringL = new THREE.Mesh(ringGeo, potMat);
+      ringL.rotation.x = Math.PI / 2;
+      ringL.position.set(-0.26, 0.94, 0.05);
+      const ringR = ringL.clone();
+      ringR.position.x = 0.26;
+      const coalL = new THREE.Mesh(new THREE.CircleGeometry(0.1, 10), ember);
+      coalL.rotation.x = -Math.PI / 2;
+      coalL.position.set(-0.26, 0.93, 0.05);
+      const coalR = coalL.clone();
+      coalR.position.x = 0.26;
+      // Backsplash + short flue
+      const back = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.35, 0.08), iron);
+      back.position.set(0, 1.1, -0.38);
+      const flue = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.42, 8), iron);
+      flue.position.set(0.32, 1.35, -0.38);
+      // Cooking pot with lid + bail
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.18, 0.26, 12), potMat);
+      pot.position.set(-0.26, 1.1, 0.05);
+      const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.04, 12), potMat);
+      lid.position.set(-0.26, 1.24, 0.05);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), potMat);
+      knob.position.set(-0.26, 1.29, 0.05);
+      const bail = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.018, 6, 12, Math.PI), potMat);
+      bail.position.set(-0.26, 1.18, 0.05);
+      bail.rotation.y = Math.PI / 2;
+      const glow = new THREE.PointLight(0xff8844, 0.55, 5);
+      glow.position.set(0, 0.45, 0.35);
+      g.add(
+        body,
+        skirt,
+        door,
+        window,
+        handle,
+        grill,
+        ringL,
+        ringR,
+        coalL,
+        coalR,
+        back,
+        flue,
+        pot,
+        lid,
+        knob,
+        bail,
+        glow
       );
-      body.position.y = 0.42;
-      const grill = new THREE.Mesh(
-        new THREE.BoxGeometry(0.85, 0.06, 0.65),
-        new THREE.MeshStandardMaterial({ color: 0x2a2a30, metalness: 0.4, roughness: 0.5 })
-      );
-      grill.position.y = 0.88;
-      const pot = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.22, 0.2, 0.28, 10),
-        new THREE.MeshStandardMaterial({ color: 0x4a5560, metalness: 0.35, roughness: 0.45 })
-      );
-      pot.position.set(0, 1.05, 0);
-      const glow = new THREE.PointLight(0xff8844, 0.45, 4);
-      glow.position.set(0, 0.5, 0.2);
-      g.add(body, grill, pot, glow);
     } else if (node.kind === "splicer") {
       // Splicing machine — frame + orbiting orb / spike / rock bits
       const steel = new THREE.MeshStandardMaterial({ color: 0x6a6e76, metalness: 0.45, roughness: 0.45 });
@@ -9990,23 +10813,53 @@ export class World3D {
       g.add(base, lid, band, lock, sign);
     } else if (node.kind === "shop") {
       const magic = String(node.meta?.shop ?? "") === "magic";
-      const wood = new THREE.MeshStandardMaterial({ color: magic ? 0x3a2a55 : 0x6b4b2a, roughness: 0.85 });
+      // Same blocky stall — wood grain + canvas awning instead of flat hex colours
+      const woodMap = makeShopWoodTexture().clone();
+      woodMap.needsUpdate = true;
+      woodMap.repeat.set(1.6, 1.1);
+      const poleMap = makeShopWoodTexture().clone();
+      poleMap.needsUpdate = true;
+      poleMap.repeat.set(0.45, 2.2);
+      const crateMap = makeShopWoodTexture().clone();
+      crateMap.needsUpdate = true;
+      crateMap.repeat.set(0.7, 0.7);
+      const clothMap = makeShopClothTexture(magic).clone();
+      clothMap.needsUpdate = true;
+      clothMap.repeat.set(2.2, 1.2);
+      const wood = new THREE.MeshStandardMaterial({
+        map: woodMap,
+        color: magic ? 0xc8b4e8 : 0xffffff,
+        roughness: 0.82,
+        metalness: 0.02,
+      });
+      const poleMat = new THREE.MeshStandardMaterial({
+        map: poleMap,
+        color: magic ? 0xb8a0d8 : 0xf0e0c8,
+        roughness: 0.78,
+        metalness: 0.02,
+      });
+      const cloth = new THREE.MeshStandardMaterial({
+        map: clothMap,
+        color: 0xffffff,
+        roughness: 0.92,
+        metalness: 0,
+      });
+      const crateMat = new THREE.MeshStandardMaterial({
+        map: crateMap,
+        color: 0xe8d0a8,
+        roughness: 0.88,
+        metalness: 0,
+      });
       const counter = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.55, 0.7), wood);
       counter.position.y = 0.4;
-      const poleL = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.5, 6), wood);
+      const poleL = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.5, 6), poleMat);
       poleL.position.set(-0.75, 1.0, -0.2);
-      const poleR = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.5, 6), wood);
+      const poleR = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.5, 6), poleMat);
       poleR.position.set(0.75, 1.0, -0.2);
-      const awning = new THREE.Mesh(
-        new THREE.BoxGeometry(1.9, 0.06, 1.0),
-        new THREE.MeshStandardMaterial({ color: magic ? 0x6a4ad4 : 0xb8860b, roughness: 0.7 })
-      );
+      const awning = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.06, 1.0), cloth);
       awning.position.set(0, 1.7, 0.05);
       awning.rotation.x = -0.2;
-      const crate = new THREE.Mesh(
-        new THREE.BoxGeometry(0.4, 0.35, 0.4),
-        new THREE.MeshStandardMaterial({ color: 0x8a6a3a, roughness: 0.9 })
-      );
+      const crate = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.35, 0.4), crateMat);
       crate.position.set(0.45, 0.85, 0.05);
       g.add(counter, poleL, poleR, awning, crate);
     } else if (node.kind === "npc") {
@@ -10431,22 +11284,88 @@ export class World3D {
         };
       }
     } else if (node.kind === "crate") {
-      const box = new THREE.Mesh(
-        new THREE.BoxGeometry(0.7, 0.55, 0.7),
-        new THREE.MeshStandardMaterial({ color: 0x6b4b2a, roughness: 0.85 })
-      );
+      // Thieving 15 lockbox — same crate size, wood grain + iron straps + padlock
+      const woodMap = makeShopWoodTexture().clone();
+      woodMap.needsUpdate = true;
+      woodMap.repeat.set(1.1, 0.9);
+      const lidMap = makeShopWoodTexture().clone();
+      lidMap.needsUpdate = true;
+      lidMap.repeat.set(1.2, 1.2);
+      const ironMap = makeStoveIronTexture().clone();
+      ironMap.needsUpdate = true;
+      ironMap.repeat.set(0.8, 0.4);
+      const wood = new THREE.MeshStandardMaterial({
+        map: woodMap,
+        color: 0xffffff,
+        roughness: 0.86,
+        metalness: 0.02,
+      });
+      const lidWood = new THREE.MeshStandardMaterial({
+        map: lidMap,
+        color: 0xf0d8b0,
+        roughness: 0.8,
+        metalness: 0.02,
+      });
+      const iron = new THREE.MeshStandardMaterial({
+        map: ironMap,
+        color: 0xb0b4bc,
+        roughness: 0.45,
+        metalness: 0.65,
+      });
+      const brass = new THREE.MeshStandardMaterial({
+        color: 0xc9a227,
+        metalness: 0.7,
+        roughness: 0.32,
+      });
+
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.52, 0.72), wood);
       box.position.y = 0.28;
-      const lid = new THREE.Mesh(
-        new THREE.BoxGeometry(0.74, 0.08, 0.74),
-        new THREE.MeshStandardMaterial({ color: 0x8a6238, roughness: 0.8 })
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.08, 0.76), lidWood);
+      lid.position.y = 0.56;
+      // Iron edge straps
+      const bandGeo = new THREE.BoxGeometry(0.78, 0.06, 0.08);
+      for (const z of [-0.34, 0.34] as const) {
+        const band = new THREE.Mesh(bandGeo, iron);
+        band.position.set(0, 0.28, z);
+        g.add(band);
+      }
+      const sideBandGeo = new THREE.BoxGeometry(0.08, 0.06, 0.78);
+      for (const x of [-0.34, 0.34] as const) {
+        const band = new THREE.Mesh(sideBandGeo, iron);
+        band.position.set(x, 0.28, 0);
+        g.add(band);
+      }
+      // Lid rim
+      const lidRim = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.04, 0.78), iron);
+      lidRim.position.y = 0.52;
+      // Corner brackets
+      for (const [cx, cz] of [
+        [-0.32, -0.32],
+        [0.32, -0.32],
+        [-0.32, 0.32],
+        [0.32, 0.32],
+      ] as const) {
+        const corner = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.5, 0.1), iron);
+        corner.position.set(cx, 0.28, cz);
+        g.add(corner);
+      }
+      // Hasp + padlock body
+      const hasp = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.2, 0.04), iron);
+      hasp.position.set(0, 0.48, 0.38);
+      const lockBody = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.1), brass);
+      lockBody.position.set(0, 0.38, 0.42);
+      const shackle = new THREE.Mesh(
+        new THREE.TorusGeometry(0.055, 0.016, 6, 12, Math.PI),
+        brass
       );
-      lid.position.y = 0.58;
-      const lock = new THREE.Mesh(
-        new THREE.BoxGeometry(0.14, 0.12, 0.08),
-        new THREE.MeshStandardMaterial({ color: 0xc9a227, metalness: 0.5, roughness: 0.4 })
+      shackle.position.set(0, 0.48, 0.42);
+      shackle.rotation.x = Math.PI;
+      const keyhole = new THREE.Mesh(
+        new THREE.CircleGeometry(0.025, 8),
+        new THREE.MeshStandardMaterial({ color: 0x1a1208, roughness: 1 })
       );
-      lock.position.set(0, 0.42, 0.36);
-      g.add(box, lid, lock);
+      keyhole.position.set(0, 0.38, 0.475);
+      g.add(box, lid, lidRim, hasp, lockBody, shackle, keyhole);
     } else if (node.kind === "wild_pet") {
       const spId = String(node.meta?.species ?? "");
       const sp = PET_SPECIES[spId];
@@ -10983,28 +11902,91 @@ export class World3D {
     return g;
   }
 
+  /** Soft sun shadows on characters / props — skips particles & markers. */
+  private applyObjectShadows(root: THREE.Object3D, cast: boolean) {
+    root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      if (m.userData?.noShadow) {
+        m.castShadow = false;
+        m.receiveShadow = false;
+        return;
+      }
+      const name = m.name || "";
+      if (
+        name.includes("Marker") ||
+        name.includes("Sprite") ||
+        name.includes("Label") ||
+        name.includes("Fx") ||
+        name.includes("Orb")
+      ) {
+        m.castShadow = false;
+        m.receiveShadow = false;
+        return;
+      }
+      m.castShadow = cast;
+      m.receiveShadow = true;
+    });
+  }
+
+  /** Tight ortho frustum that follows the player — sharp local shadows without a huge map. */
+  private configureSunShadows(gq = graphicsProfile()) {
+    this.renderer.shadowMap.enabled = gq.shadowMapEnabled;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.sunLight.castShadow = gq.shadowMapEnabled;
+    if (!gq.shadowMapEnabled) return;
+    const size = gq.shadowMapSize;
+    if (this.sunLight.shadow.mapSize.x !== size) {
+      this.sunLight.shadow.map?.dispose();
+      // Force recreate next frame at the new resolution
+      (this.sunLight.shadow as { map: THREE.WebGLRenderTarget | null }).map = null;
+      this.sunLight.shadow.mapSize.set(size, size);
+    }
+    const cam = this.sunLight.shadow.camera;
+    const half = gq.tier === "low" ? 18 : 28;
+    cam.left = -half;
+    cam.right = half;
+    cam.top = half;
+    cam.bottom = -half;
+    cam.near = 2;
+    cam.far = 70;
+    cam.updateProjectionMatrix();
+    this.sunLight.shadow.bias = -0.00015;
+    this.sunLight.shadow.normalBias = 0.035;
+    this.sunLight.shadow.radius = gq.tier === "low" ? 1.5 : 2.2;
+  }
+
+  private updateSunShadowFollow() {
+    if (!this.sunLight.castShadow) return;
+    const px = this.player.position.x;
+    const pz = this.player.position.z;
+    // Warm high sun from the NE — reads as daytime mountain light
+    this.sunLight.position.set(px + 16, 26, pz + 12);
+    this.sunLight.target.position.set(px, 0.2, pz);
+    this.sunLight.target.updateMatrixWorld();
+  }
+
   /** Re-apply DPR / camera far / shadows from the live graphics preset (settings change). */
   applyGraphicsQuality() {
     const gq = graphicsProfile();
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, gq.worldDpr));
-    this.renderer.shadowMap.enabled = gq.shadowMapEnabled;
-    this.sunLight.castShadow = gq.shadowMapEnabled;
-    this.sunLight.shadow.mapSize.set(gq.shadowMapSize, gq.shadowMapSize);
+    this.configureSunShadows(gq);
+    this.ground.receiveShadow = gq.shadowMapEnabled;
+    this.applyObjectShadows(this.player, gq.shadowMapEnabled);
+    for (const remote of this.remotePlayers.values()) {
+      this.applyObjectShadows(remote.root, gq.shadowMapEnabled);
+    }
     if (this.areaId === "start") {
       this.camera.far = OPEN_WORLD_CAMERA_FAR * gq.cameraFarScale;
       this.camera.updateProjectionMatrix();
     }
-    // Swap ground shading with the tier — keep albedo map; Standard on huge plane is costly
+    // Keep Standard ground (Basic looked flat / “2D”). Ensure map survives quality swaps.
     {
-      const wantBasic = gq.tier === "low";
       const cur = this.ground.material as THREE.MeshBasicMaterial | THREE.MeshStandardMaterial;
       const isBasic = (cur as THREE.MeshBasicMaterial).isMeshBasicMaterial;
-      const map = cur.map ?? null;
-      const hex = cur.color?.getHex?.() ?? 0xffffff;
-      if (wantBasic && !isBasic) {
-        cur.dispose();
-        this.ground.material = new THREE.MeshBasicMaterial({ color: hex, map });
-      } else if (!wantBasic && isBasic) {
+      if (isBasic) {
+        const map = cur.map ?? null;
+        const hex = cur.color?.getHex?.() ?? 0xffffff;
         cur.dispose();
         this.ground.material = new THREE.MeshStandardMaterial({
           color: hex,
@@ -11171,7 +12153,8 @@ export class World3D {
    * in cullOpenWorldDistance (not fog.far) so sprinting doesn't thrash visibility.
    */
   private shouldCullTight(node: WorldNode): boolean {
-    if (node.kind === "tree") return true;
+    // Trees use full open-world draw distance so VGE oaks mount & stay visible
+    if (node.kind === "tree") return false;
     if (node.kind !== "prop") return false;
     if (
       node.meta?.buildingUrl ||
@@ -12816,13 +13799,12 @@ export class World3D {
     const mobile = isMobileDevice();
     const dist = this.openWorldDrawDist();
     const r2 = dist * dist;
-    const propScale = Math.max(0.55, Math.min(1, gq.propCullScale ?? 1));
+    const propScale = Math.max(0.5, Math.min(1, gq.propCullScale ?? 1));
     const propR2 = r2 * propScale * propScale;
-    // Mob sticky — wide enough that sprinting past the fog rim doesn't flicker.
-    const exitScale = mobile ? 2.4 : 2.8;
+    // Sticky leave — Low uses a tight band so the hub doesn't keep hundreds of draws lit.
+    const exitScale = gq.mobExitScale ?? (mobile ? 2.4 : 2.8);
     const exitR2 = r2 * exitScale * exitScale;
-    // Trees/décor: even wider leave radius so visibility flips are rare (not per-step).
-    const tightExitScale = mobile ? 3.2 : 3.8;
+    const tightExitScale = gq.decorExitScale ?? (mobile ? 3.2 : 3.8);
     const propExitR2 = propR2 * tightExitScale * tightExitScale;
     const combatId = this.combatTargetId;
     const killPointLights = gq.tier === "low" || mobile;
@@ -12830,13 +13812,14 @@ export class World3D {
     // Sprint = 0 mounts (avoids the old "2–3 steps then buffer" hitch).
     const moving = !!this.moveTarget;
     const sprinting = moving && this.running;
+    // Mount enough nearby trees/props that stubs don't linger as "2D sticks"
     let mountBudget = editing ? 20 : 0;
     if (!this.hubMountComplete) {
-      mountBudget = mobile ? 2 : 3;
+      mountBudget = mobile ? 5 : 10;
     } else if (!editing) {
-      if (sprinting) mountBudget = 0;
-      else if (moving) mountBudget = 1;
-      else mountBudget = mobile ? 1 : 2;
+      if (sprinting) mountBudget = mobile ? 1 : 2;
+      else if (moving) mountBudget = mobile ? 2 : 4;
+      else mountBudget = mobile ? 3 : 6;
     }
     const mountCandidates: { mesh: THREE.Object3D; d2: number }[] = [];
     for (const [id, mesh] of this.nodeMeshes) {
@@ -12897,8 +13880,11 @@ export class World3D {
         }
         continue;
       }
-      // Empty pending stub — nothing to draw until mount; keep hidden far away
-      mesh.visible = false;
+      // Pending GLTF: hide far props, but keep tree stubs visible nearby so
+      // placed woodcutting spots aren't empty while VGE/MegaKit streams in.
+      const pendingNear = d2 <= enterR2;
+      const isTreeStub = !!mesh.userData.isTreeNode;
+      mesh.visible = isTreeStub ? pendingNear : false;
     }
     if (mountCandidates.length && mountBudget > 0) {
       mountCandidates.sort((a, b) => a.d2 - b.d2);
@@ -12919,21 +13905,31 @@ export class World3D {
     } else if (!sprinting) {
       this.streamPendingActors(moving ? 1 : mobile ? 1 : 2, dist * 1.1);
     }
-    // startDecor: distance-hide heavy pieces; keep fog rim helpers on quality rules.
+    // startDecor: own mount budget so MegaKit bushes aren't starved by tree mounts.
     const low = gq.tier === "low";
     const decorEnterR2 = propR2;
     const decorLeaveR2 = propExitR2;
+    let decorBudget = editing ? 12 : !this.hubMountComplete ? (mobile ? 6 : 10) : sprinting ? 1 : moving ? 2 : mobile ? 2 : 4;
     for (const child of this.startDecor.children) {
       if (editing) {
         child.visible = true;
+        if (propAttachPending(child) && decorBudget > 0 && tryMountPendingProp(child)) {
+          decorBudget--;
+        }
         continue;
       }
       if (child === this.walkFogOrbs || child.name === "walkFogOrbs") {
         child.visible = !low;
         continue;
       }
-      if (child.name === "walkFogHaze" || child.name === "walkFogWall" || child.name === "walkFogFloor") {
-        child.visible = !(low && child.name === "walkFogHaze");
+      if (
+        child.name === "walkFogHaze" ||
+        child.name === "walkFogWall" ||
+        child.name === "walkFogFloor" ||
+        child.name === "mapCliffOcean"
+      ) {
+        if (child.name === "walkFogHaze") child.visible = !low;
+        else if (!child.visible) child.visible = true;
         continue;
       }
       const dx = child.position.x - px;
@@ -12943,6 +13939,15 @@ export class World3D {
       if (d2 < 0.01 && Math.abs(child.position.x) < 0.01 && Math.abs(child.position.z) < 0.01) {
         if (!child.visible) child.visible = true;
         continue;
+      }
+      // Login burst: wide ring so MegaKit bushes near spawn appear immediately
+      const decorMountR2 = this.hubMountComplete ? decorEnterR2 * 1.1 : decorEnterR2 * 2.8;
+      if (propAttachPending(child) && decorBudget > 0 && d2 <= decorMountR2) {
+        if (tryMountPendingProp(child)) {
+          decorBudget--;
+          child.visible = true;
+          continue;
+        }
       }
       const near = child.visible ? d2 <= decorLeaveR2 : d2 <= decorEnterR2;
       if (child.visible !== near) child.visible = near;
@@ -13765,6 +14770,7 @@ export class World3D {
     if (this.batCaveDecor.visible) this.clampCameraToBatCaveShell(desired);
     this.camera.position.lerp(desired, 1 - Math.pow(0.001, dt));
     this.camera.lookAt(this.player.position.x, 0.8, this.player.position.z);
+    this.updateSunShadowFollow();
     // Must track the camera every frame or the fog wall strobes in the distance
     this.syncPlayerClearFog();
     // Keep far clip ahead of zoom-scaled draw distance so zoomed-out views aren't clipped empty
@@ -14165,22 +15171,10 @@ export class World3D {
       }
     }
 
-    // Catch orbs / rock orbs gently bob in place (nearby only on start hub)
-    const bobPx = this.player.position.x;
-    const bobPz = this.player.position.z;
-    const bobLow = graphicsProfile().tier === "low";
-    // Low hub: skip decorative bob entirely — frozen statics = free FPS
-    const bobR2 =
-      this.areaId === "start" ? (bobLow ? -1 : 28 * 28) : bobLow ? 14 * 14 : 1e12;
+    // Portal orb animations must keep running on Low (housing / casino / bat / village).
+    // Decorative float-bob can stay distance-culled / skipped on Battery Saver.
     for (const mesh of this.nodeMeshes.values()) {
-      if (bobR2 < 0) break;
-      if (!mesh.visible || !mesh.userData.floatBob) continue;
-      const bdx = mesh.position.x - bobPx;
-      const bdz = mesh.position.z - bobPz;
-      if (bdx * bdx + bdz * bdz > bobR2) continue;
-      const homeY = Number(mesh.userData.homeY ?? 0.55);
-      mesh.position.y = homeY + Math.sin(now * 2.6 + mesh.position.x) * 0.08;
-      mesh.rotation.y += dt * 0.9;
+      if (!mesh.visible) continue;
       const tickHousing = mesh.userData.tickHousingOrbs as ((t: number) => void) | undefined;
       tickHousing?.(now);
       const tickCasino = mesh.userData.tickCasinoOrbs as ((t: number) => void) | undefined;
@@ -14191,6 +15185,25 @@ export class World3D {
       tickVillagePortal?.(now);
       const tickRoulette = mesh.userData.tickRoulette as ((t: number) => void) | undefined;
       tickRoulette?.(now);
+    }
+
+    // Catch orbs / rock orbs gently bob in place (nearby only on start hub)
+    const bobPx = this.player.position.x;
+    const bobPz = this.player.position.z;
+    const bobLow = graphicsProfile().tier === "low";
+    const bobR2 =
+      this.areaId === "start" ? (bobLow ? 16 * 16 : 28 * 28) : bobLow ? 14 * 14 : 1e12;
+    for (const mesh of this.nodeMeshes.values()) {
+      if (!mesh.visible || !mesh.userData.floatBob) continue;
+      // Portal meshes already got their orbit tick above — still allow mild bob when near
+      const bdx = mesh.position.x - bobPx;
+      const bdz = mesh.position.z - bobPz;
+      if (bdx * bdx + bdz * bdz > bobR2) continue;
+      if (!mesh.userData.tickHousingOrbs && !mesh.userData.tickCasinoOrbs) {
+        const homeY = Number(mesh.userData.homeY ?? 0.55);
+        mesh.position.y = homeY + Math.sin(now * 2.6 + mesh.position.x) * 0.08;
+        mesh.rotation.y += dt * 0.9;
+      }
       // Courtyard / Obsidian portal speck orbit — skip full traverse on Battery Saver
       if (bobLow) continue;
       mesh.traverse((obj) => {
@@ -14341,6 +15354,7 @@ export class World3D {
       }
     }
 
+
     // Starter Path — sunny → darker fog as you walk deeper
     if (this.areaId === "starter_path" && this.scene.fog instanceof THREE.Fog) {
       const z = this.player.position.z;
@@ -14356,23 +15370,26 @@ export class World3D {
     }
 
     // Floating ghost trees + tree-orbs (hub / forest backdrop)
-    if (this.woodlandFx?.visible) {
+    if (this.woodlandFx?.visible && !liteHub) {
       const tickWood = this.woodlandFx.userData.tickWoodland as
         | ((t: number, d: number, p?: THREE.Vector3) => void)
         | undefined;
       tickWood?.(now, dt, this.player.position);
     }
     // Orb trees + sparkle grass + Noel snowman glitter on map nodes
-    for (const mesh of this.nodeMeshes.values()) {
-      if (!mesh.visible) continue;
-      const tickOrb = mesh.userData.tickOrbTree as ((t: number, d: number) => void) | undefined;
-      tickOrb?.(now, dt);
-      const tickGrass = mesh.userData.tickSparkleGrass as ((t: number, d: number) => void) | undefined;
-      tickGrass?.(now, dt);
-      const tickNoel = mesh.userData.tickNoel as ((t: number, d: number) => void) | undefined;
-      tickNoel?.(now, dt);
-      const tickFarm = mesh.userData.tickFarmShards as ((t: number) => void) | undefined;
-      tickFarm?.(now / 1000);
+    // Lite hub: skip decorative CPU ticks — static meshes still draw.
+    if (!liteHub) {
+      for (const mesh of this.nodeMeshes.values()) {
+        if (!mesh.visible) continue;
+        const tickOrb = mesh.userData.tickOrbTree as ((t: number, d: number) => void) | undefined;
+        tickOrb?.(now, dt);
+        const tickGrass = mesh.userData.tickSparkleGrass as ((t: number, d: number) => void) | undefined;
+        tickGrass?.(now, dt);
+        const tickNoel = mesh.userData.tickNoel as ((t: number, d: number) => void) | undefined;
+        tickNoel?.(now, dt);
+        const tickFarm = mesh.userData.tickFarmShards as ((t: number) => void) | undefined;
+        tickFarm?.(now / 1000);
+      }
     }
 
     // Open-world spell orbs / arrows — retarget live enemy so roam doesn't leave shots behind
@@ -14512,7 +15529,82 @@ export class World3D {
     }
 
     this.updateProgressSprites(dt);
+    this.renderWithLightBudget();
+  }
+
+  private lightBudgetCache: THREE.PointLight[] = [];
+  private lightBudgetDummies: THREE.PointLight[] = [];
+  private lightBudgetRestore: THREE.PointLight[] = [];
+
+  /**
+   * Every visible PointLight is evaluated per-pixel for every lit mesh, and ANY change in the number
+   * of lights recompiles every lit material's shader (multi-second hitches while walking past lamps).
+   * Keep EXACTLY `maxPointLights` lights live — the nearest ones that actually reach the player —
+   * padded with zero-intensity dummies so the shader never recompiles.
+   */
+  private renderWithLightBudget() {
+    const budget = Math.max(0, graphicsProfile().maxPointLights);
+    if (this.perfFlags.has("budgetoff")) {
+      this.renderer.render(this.scene, this.camera);
+      return;
+    }
+    if (this.lightBudgetDummies.length !== budget) {
+      for (const d of this.lightBudgetDummies) this.scene.remove(d);
+      this.lightBudgetDummies = [];
+      for (let i = 0; i < budget; i++) {
+        const d = new THREE.PointLight(0xffffff, 0, 1);
+        d.position.set(0, -500, 0);
+        d.userData.__dummyLight = true;
+        this.scene.add(d);
+        this.lightBudgetDummies.push(d);
+      }
+    }
+    {
+      // Every frame: flash/impact lights spawn mid-fight and would otherwise slip past the budget.
+      const list = this.lightBudgetCache;
+      list.length = 0;
+      this.scene.traverse((o) => {
+        const l = o as THREE.PointLight;
+        if (l.isPointLight && !l.userData.__dummyLight) list.push(l);
+      });
+    }
+    const px = this.player.position.x;
+    const pz = this.player.position.z;
+    const cand: { l: THREE.PointLight; d: number }[] = [];
+    this.lightBudgetRestore.length = 0;
+    for (const l of this.lightBudgetCache) {
+      if (!l.visible) continue;
+      let vis = true;
+      for (let p = l.parent; p; p = p.parent) {
+        if (!p.visible) {
+          vis = false;
+          break;
+        }
+      }
+      if (!vis) continue; // already not rendered
+      const e = l.matrixWorld.elements;
+      const dist = Math.hypot((e[12] ?? 0) - px, (e[14] ?? 0) - pz);
+      const range = l.distance > 0 ? l.distance : 12;
+      // Zero-intensity or out-of-reach lights add nothing but still cost per-pixel work — drop them.
+      if (l.intensity <= 0.01 || dist > range + 14) {
+        l.visible = false;
+        this.lightBudgetRestore.push(l);
+        continue;
+      }
+      cand.push({ l, d: dist - range * 0.35 });
+    }
+    cand.sort((a, b) => a.d - b.d);
+    const keep = Math.min(budget, cand.length);
+    for (let i = keep; i < cand.length; i++) {
+      cand[i]!.l.visible = false;
+      this.lightBudgetRestore.push(cand[i]!.l);
+    }
+    // Total live lights stays EXACTLY `budget` (real lights + dummies) → no shader recompiles.
+    for (let i = 0; i < this.lightBudgetDummies.length; i++) {
+      this.lightBudgetDummies[i]!.visible = i < budget - keep;
+    }
     this.renderer.render(this.scene, this.camera);
+    for (const l of this.lightBudgetRestore) l.visible = true;
   }
 
   /**
@@ -14978,6 +16070,7 @@ export class World3D {
       // Spawn on the first pose so bots don't rubber-band from 0,0
       root.position.set(pose.x, 0, pose.z);
       root.rotation.y = pose.rotY;
+      this.applyObjectShadows(root, graphicsProfile().shadowMapEnabled);
       this.remotePlayers.set(pose.id, entry);
     } else {
       const areaChanged = entry.area !== pose.area;

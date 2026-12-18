@@ -1,0 +1,1146 @@
+{
+  "version": 1,
+  "area": "start",
+  "units": "meters",
+  "scaleToUnreal": 100,
+  "nodes": [
+    {
+      "id": "npc_mabel",
+      "kind": "npc",
+      "label": "Mabel the Lampwright",
+      "x": -6.2,
+      "z": -3.8,
+      "meta": {
+        "npc": "mabel"
+      }
+    },
+    {
+      "id": "npc_vera",
+      "kind": "npc",
+      "label": "Vera the Makeover",
+      "x": 0.6,
+      "z": -5.2,
+      "meta": {
+        "npc": "vera",
+        "makeover": true
+      }
+    },
+    {
+      "id": "npc_mark",
+      "kind": "npc",
+      "label": "Mark the Cutpurse",
+      "x": 0,
+      "z": 0.6,
+      "meta": {
+        "npc": "mark",
+        "thieving": true,
+        "roam": true,
+        "area": "start",
+        "roamRadius": 6
+      }
+    },
+    {
+      "id": "npc_nelly",
+      "kind": "npc",
+      "label": "Nelly the Drift",
+      "x": 0.9,
+      "z": -0.4,
+      "meta": {
+        "npc": "nelly",
+        "thieving": true,
+        "roam": true,
+        "area": "start",
+        "roamRadius": 6
+      }
+    },
+    {
+      "id": "npc_silas",
+      "kind": "npc",
+      "label": "Silas the Chronicler",
+      "x": -1.6,
+      "z": 1.4,
+      "meta": {
+        "npc": "silas",
+        "chronicler": true,
+        "roam": true,
+        "area": "start",
+        "roamRadius": 4,
+        "model": "kaykit_mage"
+      }
+    },
+    {
+      "id": "thieve_crate",
+      "kind": "crate",
+      "label": "Lockbox Crate",
+      "x": -3.2,
+      "z": -1.2,
+      "meta": {
+        "thieving": true,
+        "crate": true,
+        "reqThieving": 15,
+        "area": "start"
+      }
+    },
+    {
+      "id": "range_shop",
+      "kind": "shop",
+      "label": "Range Shop",
+      "x": -9.6,
+      "z": -6.4,
+      "meta": {
+        "shop": "range"
+      }
+    },
+    {
+      "id": "npc_fletcher",
+      "kind": "npc",
+      "label": "Ash the Fletcher",
+      "x": -9.6,
+      "z": -5.2,
+      "meta": {
+        "npc": "fletcher",
+        "shop": "range",
+        "character": "Rogue_Hooded"
+      }
+    },
+    {
+      "id": "shop_stall",
+      "kind": "shop",
+      "label": "General Store",
+      "x": -2.8,
+      "z": -6.4,
+      "meta": {
+        "shop": "general"
+      }
+    },
+    {
+      "id": "npc_pip",
+      "kind": "npc",
+      "label": "Pip the Pedlar",
+      "x": -2.8,
+      "z": -5.2,
+      "meta": {
+        "npc": "pip",
+        "shop": "general"
+      }
+    },
+    {
+      "id": "npc_noel",
+      "kind": "npc",
+      "label": "Noel the Snowman",
+      "x": 2.4,
+      "z": -3.6,
+      "meta": {
+        "npc": "noel",
+        "snowman": true,
+        "noRoam": true,
+        "advent": true,
+        "examine": "A jolly snowman counting down to Christmas — talk for today's gift."
+      }
+    },
+    {
+      "id": "magic_shop",
+      "kind": "shop",
+      "label": "Magic Shop",
+      "x": 0.6,
+      "z": -6.4,
+      "meta": {
+        "shop": "magic"
+      }
+    },
+    {
+      "id": "apothecary_stall",
+      "kind": "shop",
+      "label": "Apothecary",
+      "x": 7.2,
+      "z": -6.4,
+      "meta": {
+        "shop": "apothecary"
+      }
+    },
+    {
+      "id": "npc_briar",
+      "kind": "npc",
+      "label": "Briar the Druid",
+      "x": 7.2,
+      "z": -5.2,
+      "meta": {
+        "npc": "briar",
+        "shop": "apothecary",
+        "orbNpc": true
+      }
+    },
+    {
+      "id": "silver_emporium",
+      "kind": "shop",
+      "label": "Silver Emporium",
+      "x": -5.6,
+      "z": -6.4,
+      "meta": {
+        "shop": "silver"
+      }
+    },
+    {
+      "id": "npc_silver",
+      "kind": "npc",
+      "label": "Sterling the Broker",
+      "x": -5.6,
+      "z": -5.2,
+      "meta": {
+        "npc": "sterling",
+        "shop": "silver",
+        "character": "Rogue_Hooded"
+      }
+    },
+    {
+      "id": "cape_shop",
+      "kind": "shop",
+      "label": "Cape Shop",
+      "x": 4,
+      "z": -6.4,
+      "meta": {
+        "shop": "capes"
+      }
+    },
+    {
+      "id": "npc_cape",
+      "kind": "npc",
+      "label": "Clo the Capemaker",
+      "x": 4,
+      "z": -5.2,
+      "meta": {
+        "npc": "clo",
+        "shop": "capes",
+        "character": "Rogue_Hooded"
+      }
+    },
+    {
+      "id": "bank_chest",
+      "kind": "bank",
+      "label": "Bank House",
+      "x": 8.4,
+      "z": -5.6
+    },
+    {
+      "id": "bldg_bank_hut",
+      "kind": "prop",
+      "label": "Bank Hut",
+      "x": 8.8,
+      "z": -7.4,
+      "meta": {
+        "buildingUrl": "/models/buildings/house-b.glb",
+        "buildingScale": 0.9,
+        "rotY": -0.15,
+        "stripRoof": true,
+        "solidR": 0.95
+      }
+    },
+    {
+      "id": "bldg_house_sw",
+      "kind": "prop",
+      "label": "House",
+      "x": -2.8,
+      "z": -9,
+      "meta": {
+        "buildingUrl": "/models/buildings/house-a.glb",
+        "buildingScale": 0.7,
+        "rotY": 0.05,
+        "stripRoof": true,
+        "solidR": 1.15
+      }
+    },
+    {
+      "id": "bldg_farm_s",
+      "kind": "prop",
+      "label": "Farmhouse",
+      "x": 0.6,
+      "z": -9,
+      "meta": {
+        "buildingUrl": "/models/buildings/farm-a.glb",
+        "buildingScale": 0.5,
+        "rotY": 0.1,
+        "stripRoof": true,
+        "solidR": 1.05
+      }
+    },
+    {
+      "id": "bldg_farm_se",
+      "kind": "prop",
+      "label": "Small Farm",
+      "x": 4,
+      "z": -9,
+      "meta": {
+        "buildingUrl": "/models/buildings/small-farm.glb",
+        "buildingScale": 0.55,
+        "rotY": -0.1,
+        "stripRoof": true,
+        "solidR": 1.05
+      }
+    },
+    {
+      "id": "bldg_farm_sw2",
+      "kind": "prop",
+      "label": "Farmhouse",
+      "x": -6.4,
+      "z": -8.8,
+      "meta": {
+        "buildingUrl": "/models/buildings/farm-a.glb",
+        "buildingScale": 0.5,
+        "rotY": 0.2,
+        "stripRoof": true,
+        "solidR": 1.05
+      }
+    },
+    {
+      "id": "bldg_fantasy_w",
+      "kind": "prop",
+      "label": "Cottage",
+      "x": -13.5,
+      "z": -5.5,
+      "meta": {
+        "buildingUrl": "/models/buildings/fantasy-house.glb",
+        "buildingScale": 0.65,
+        "rotY": 0.35,
+        "stripRoof": true,
+        "solidR": 1.15
+      }
+    },
+    {
+      "id": "npc_forge",
+      "kind": "npc",
+      "label": "Forge Master Holt",
+      "x": -9.2,
+      "z": -2.8,
+      "meta": {
+        "npc": "holt"
+      }
+    },
+    {
+      "id": "forge",
+      "kind": "forge",
+      "label": "Furnace",
+      "x": -10.4,
+      "z": -1.6
+    },
+    {
+      "id": "bench",
+      "kind": "bench",
+      "label": "Crafting Station",
+      "x": -8.6,
+      "z": -1.2
+    },
+    {
+      "id": "stove",
+      "kind": "stove",
+      "label": "Cookstove",
+      "x": -9.6,
+      "z": -3.8
+    },
+    {
+      "id": "splicer",
+      "kind": "splicer",
+      "label": "Splicing Machine",
+      "x": -7.2,
+      "z": -2.4
+    },
+    {
+      "id": "shard_altar",
+      "kind": "altar",
+      "label": "Shard Altar",
+      "x": -5.4,
+      "z": -2.6
+    },
+    {
+      "id": "tree_1",
+      "kind": "tree",
+      "label": "Tree",
+      "x": -7,
+      "z": 1,
+      "meta": {
+        "tree": "tree",
+        "log": "tree_logs",
+        "xp": 25,
+        "maxChops": 10
+      }
+    },
+    {
+      "id": "tree_2",
+      "kind": "tree",
+      "label": "Tree",
+      "x": -9,
+      "z": 2.5,
+      "meta": {
+        "tree": "tree",
+        "log": "tree_logs",
+        "xp": 25,
+        "maxChops": 10
+      }
+    },
+    {
+      "id": "tree_3",
+      "kind": "tree",
+      "label": "Tree",
+      "x": -6.5,
+      "z": 3.5,
+      "meta": {
+        "tree": "tree",
+        "log": "tree_logs",
+        "xp": 25,
+        "maxChops": 10
+      }
+    },
+    {
+      "id": "tree_4",
+      "kind": "tree",
+      "label": "Tree",
+      "x": -8.5,
+      "z": 5,
+      "meta": {
+        "tree": "tree",
+        "log": "tree_logs",
+        "xp": 25,
+        "maxChops": 10
+      }
+    },
+    {
+      "id": "grove_orb_1",
+      "kind": "prop",
+      "label": "Orb Tree",
+      "x": -5.8,
+      "z": 2.2,
+      "meta": {
+        "orbTree": true,
+        "leafHex": 7262042,
+        "scale": 0.95,
+        "noSolid": true,
+        "maxChops": 12
+      }
+    },
+    {
+      "id": "grove_orb_2",
+      "kind": "prop",
+      "label": "Orb Tree",
+      "x": -10.2,
+      "z": 4,
+      "meta": {
+        "orbTree": true,
+        "leafHex": 11075430,
+        "scale": 0.85,
+        "noSolid": true,
+        "maxChops": 12
+      }
+    },
+    {
+      "id": "grove_orb_3",
+      "kind": "prop",
+      "label": "Orb Tree",
+      "x": -7.2,
+      "z": 6.2,
+      "meta": {
+        "orbTree": true,
+        "leafHex": 3509050,
+        "scale": 1.1,
+        "noSolid": true,
+        "maxChops": 12
+      }
+    },
+    {
+      "id": "grove_orb_4",
+      "kind": "prop",
+      "label": "Orb Tree",
+      "x": -11.2,
+      "z": 7.5,
+      "meta": {
+        "orbTree": true,
+        "leafHex": 14906677,
+        "trunkHex": 6959136,
+        "scale": 1,
+        "noSolid": true,
+        "maxChops": 12
+      }
+    },
+    {
+      "id": "grove_orb_5",
+      "kind": "prop",
+      "label": "Orb Tree",
+      "x": -8.8,
+      "z": 9.2,
+      "meta": {
+        "orbTree": true,
+        "leafHex": 7262042,
+        "scale": 1.15,
+        "noSolid": true,
+        "maxChops": 12
+      }
+    },
+    {
+      "id": "grove_orb_6",
+      "kind": "prop",
+      "label": "Orb Tree",
+      "x": -11.4,
+      "z": 5.8,
+      "meta": {
+        "orbTree": true,
+        "leafHex": 11075430,
+        "scale": 0.9,
+        "noSolid": true,
+        "maxChops": 12
+      }
+    },
+    {
+      "id": "grove_orb_7",
+      "kind": "prop",
+      "label": "Orb Tree",
+      "x": -8.8,
+      "z": 6.8,
+      "meta": {
+        "orbTree": true,
+        "leafHex": 3509050,
+        "scale": 1.05,
+        "noSolid": true,
+        "maxChops": 12
+      }
+    },
+    {
+      "id": "grove_orb_8",
+      "kind": "prop",
+      "label": "Orb Tree",
+      "x": -10.4,
+      "z": 9,
+      "meta": {
+        "orbTree": true,
+        "leafHex": 14906677,
+        "trunkHex": 6959136,
+        "scale": 1.1,
+        "noSolid": true,
+        "maxChops": 12
+      }
+    },
+    {
+      "id": "grove_orb_9",
+      "kind": "prop",
+      "label": "Orb Tree",
+      "x": -13,
+      "z": 9.8,
+      "meta": {
+        "orbTree": true,
+        "leafHex": 7262042,
+        "scale": 0.95,
+        "noSolid": true,
+        "maxChops": 12
+      }
+    },
+    {
+      "id": "grove_orb_10",
+      "kind": "prop",
+      "label": "Orb Tree",
+      "x": -9.6,
+      "z": 11.6,
+      "meta": {
+        "orbTree": true,
+        "leafHex": 11075430,
+        "scale": 1.2,
+        "noSolid": true,
+        "maxChops": 12
+      }
+    },
+    {
+      "id": "grove_grass_1",
+      "kind": "prop",
+      "label": "Sparkle Grass",
+      "x": -6.5,
+      "z": 3,
+      "meta": {
+        "sparkleGrass": "green",
+        "noSolid": true
+      }
+    },
+    {
+      "id": "grove_grass_2",
+      "kind": "prop",
+      "label": "Sparkle Grass",
+      "x": -9.5,
+      "z": 5.5,
+      "meta": {
+        "sparkleGrass": "mixed",
+        "noSolid": true
+      }
+    },
+    {
+      "id": "grove_grass_3",
+      "kind": "prop",
+      "label": "Sparkle Grass",
+      "x": -11,
+      "z": 7.8,
+      "meta": {
+        "sparkleGrass": "yellow",
+        "noSolid": true
+      }
+    },
+    {
+      "id": "grove_grass_4",
+      "kind": "prop",
+      "label": "Sparkle Grass",
+      "x": -10,
+      "z": 10.5,
+      "meta": {
+        "sparkleGrass": "aqua",
+        "noSolid": true
+      }
+    },
+    {
+      "id": "oak_1",
+      "kind": "tree",
+      "label": "Oak Tree",
+      "x": -10,
+      "z": 6.5,
+      "meta": {
+        "tree": "oak",
+        "log": "oak_logs",
+        "xp": 55,
+        "requiredWoodcutting": 20,
+        "maxChops": 10
+      }
+    },
+    {
+      "id": "oak_2",
+      "kind": "tree",
+      "label": "Oak Tree",
+      "x": -7.5,
+      "z": 7.5,
+      "meta": {
+        "tree": "oak",
+        "log": "oak_logs",
+        "xp": 55,
+        "requiredWoodcutting": 20,
+        "maxChops": 10
+      }
+    },
+    {
+      "id": "willow_1",
+      "kind": "tree",
+      "label": "Willow Tree",
+      "x": -11.5,
+      "z": 8.2,
+      "meta": {
+        "tree": "willow",
+        "log": "willow_logs",
+        "xp": 75,
+        "requiredWoodcutting": 30,
+        "maxChops": 10
+      }
+    },
+    {
+      "id": "willow_2",
+      "kind": "tree",
+      "label": "Willow Tree",
+      "x": -9.2,
+      "z": 9.4,
+      "meta": {
+        "tree": "willow",
+        "log": "willow_logs",
+        "xp": 75,
+        "requiredWoodcutting": 30,
+        "maxChops": 10
+      }
+    },
+    {
+      "id": "maple_1",
+      "kind": "tree",
+      "label": "Maple Tree",
+      "x": -12.2,
+      "z": 10.5,
+      "meta": {
+        "tree": "maple",
+        "log": "maple_logs",
+        "xp": 100,
+        "requiredWoodcutting": 40,
+        "maxChops": 10
+      }
+    },
+    {
+      "id": "maple_2",
+      "kind": "tree",
+      "label": "Maple Tree",
+      "x": -8.4,
+      "z": 11.2,
+      "meta": {
+        "tree": "maple",
+        "log": "maple_logs",
+        "xp": 100,
+        "requiredWoodcutting": 40,
+        "maxChops": 10
+      }
+    },
+    {
+      "id": "fish_pond",
+      "kind": "fish",
+      "label": "Pond Spot",
+      "x": 0.2,
+      "z": 6.5,
+      "meta": {
+        "water": "pond"
+      }
+    },
+    {
+      "id": "fish_river",
+      "kind": "fish",
+      "label": "River Spot",
+      "x": 0,
+      "z": -7.6,
+      "meta": {
+        "water": "river"
+      }
+    },
+    {
+      "id": "crow_1",
+      "kind": "wild_pet",
+      "label": "Cobble Crow",
+      "x": -2.4,
+      "z": 8.4,
+      "meta": {
+        "species": "cobble_crow"
+      }
+    },
+    {
+      "id": "rock_cu",
+      "kind": "rock",
+      "label": "Copper Vein",
+      "x": 7,
+      "z": 2,
+      "meta": {
+        "ore": "copper_ore",
+        "xp": 22
+      }
+    },
+    {
+      "id": "rock_sn",
+      "kind": "rock",
+      "label": "Tin Vein",
+      "x": 9,
+      "z": 3,
+      "meta": {
+        "ore": "tin_ore",
+        "xp": 22
+      }
+    },
+    {
+      "id": "rock_cu2",
+      "kind": "rock",
+      "label": "Copper Vein",
+      "x": 8,
+      "z": 5,
+      "meta": {
+        "ore": "copper_ore",
+        "xp": 22
+      }
+    },
+    {
+      "id": "rock_sn2",
+      "kind": "rock",
+      "label": "Tin Vein",
+      "x": 6.5,
+      "z": 4.5,
+      "meta": {
+        "ore": "tin_ore",
+        "xp": 22
+      }
+    },
+    {
+      "id": "rock_w_cu",
+      "kind": "rock",
+      "label": "Copper Vein",
+      "x": -11.2,
+      "z": 1.2,
+      "meta": {
+        "ore": "copper_ore",
+        "xp": 22
+      }
+    },
+    {
+      "id": "rock_w_sn",
+      "kind": "rock",
+      "label": "Tin Vein",
+      "x": -12.4,
+      "z": 2.4,
+      "meta": {
+        "ore": "tin_ore",
+        "xp": 22
+      }
+    },
+    {
+      "id": "rock_w_fe",
+      "kind": "rock",
+      "label": "Iron Vein",
+      "x": -11.5,
+      "z": 3.8,
+      "meta": {
+        "ore": "iron_ore",
+        "xp": 35,
+        "requiredMining": 10
+      }
+    },
+    {
+      "id": "rock_w_fe2",
+      "kind": "rock",
+      "label": "Iron Vein",
+      "x": -12.8,
+      "z": 4.6,
+      "meta": {
+        "ore": "iron_ore",
+        "xp": 35,
+        "requiredMining": 10
+      }
+    },
+    {
+      "id": "rock_w_ag",
+      "kind": "rock",
+      "label": "Silver Vein",
+      "x": -11.8,
+      "z": 5.8,
+      "meta": {
+        "ore": "silver_ore",
+        "xp": 55,
+        "requiredMining": 20
+      }
+    },
+    {
+      "id": "rock_fe",
+      "kind": "rock",
+      "label": "Iron Vein",
+      "x": 9.5,
+      "z": 5.5,
+      "meta": {
+        "ore": "iron_ore",
+        "xp": 35,
+        "requiredMining": 10
+      }
+    },
+    {
+      "id": "rock_ag",
+      "kind": "rock",
+      "label": "Silver Vein",
+      "x": 10.2,
+      "z": 3.8,
+      "meta": {
+        "ore": "silver_ore",
+        "xp": 55,
+        "requiredMining": 20
+      }
+    },
+    {
+      "id": "forest_entrance",
+      "kind": "zone",
+      "label": "Timber Trail",
+      "x": -12.5,
+      "z": 8.5,
+      "meta": {
+        "zone": "forest",
+        "area": "start"
+      }
+    },
+    {
+      "id": "farmstead_entrance",
+      "kind": "zone",
+      "label": "Farmstead",
+      "x": 2.2,
+      "z": -7.2,
+      "meta": {
+        "zone": "farmstead",
+        "area": "start",
+        "farmsteadPortal": true
+      }
+    },
+    {
+      "id": "cave_entrance",
+      "kind": "zone",
+      "label": "Gooblob Cave",
+      "x": 5.2,
+      "z": 17.6,
+      "meta": {
+        "zone": "gooblob_cave",
+        "area": "start"
+      }
+    },
+    {
+      "id": "gooblob_hideout_entrance",
+      "kind": "zone",
+      "label": "Gooblobs Hideout",
+      "x": 7.4,
+      "z": 16.2,
+      "meta": {
+        "zone": "gooblob_hideout",
+        "area": "start"
+      }
+    },
+    {
+      "id": "ember_sphere_entrance",
+      "kind": "zone",
+      "label": "Ember Sphere",
+      "x": 3,
+      "z": 15.8,
+      "meta": {
+        "zone": "ember_sphere",
+        "area": "start"
+      }
+    },
+    {
+      "id": "cinder_den_entrance",
+      "kind": "zone",
+      "label": "Cinder Den",
+      "x": 5.4,
+      "z": 15,
+      "meta": {
+        "zone": "cinder_den",
+        "area": "start"
+      }
+    },
+    {
+      "id": "player_home_entrance",
+      "kind": "zone",
+      "label": "Housing portal",
+      "x": -6.8,
+      "z": -7.2,
+      "meta": {
+        "zone": "player_home",
+        "area": "start",
+        "fantasyHouse": true
+      }
+    },
+    {
+      "id": "casino_entrance",
+      "kind": "zone",
+      "label": "Gaslamp Casino",
+      "x": -9.5,
+      "z": -5.4,
+      "meta": {
+        "zone": "casino_cave",
+        "area": "start",
+        "casinoPortal": true
+      }
+    },
+    {
+      "id": "shade_entrance",
+      "kind": "zone",
+      "label": "Shade Hollow",
+      "x": 8,
+      "z": 18.4,
+      "meta": {
+        "zone": "shade_cave",
+        "area": "start"
+      }
+    },
+    {
+      "id": "mage_entrance",
+      "kind": "zone",
+      "label": "Arcane Hollow",
+      "x": 2.4,
+      "z": 18,
+      "meta": {
+        "zone": "mage_cave",
+        "area": "start"
+      }
+    },
+    {
+      "id": "drake_entrance",
+      "kind": "zone",
+      "label": "Understreet Gate",
+      "x": 10.8,
+      "z": 17.8,
+      "meta": {
+        "zone": "drake_cave",
+        "area": "start",
+        "requireZone": "understreet"
+      }
+    },
+    {
+      "id": "obsidian_entrance",
+      "kind": "zone",
+      "label": "Obsidian Spire",
+      "x": 13.2,
+      "z": 15.5,
+      "meta": {
+        "zone": "obsidian_lair",
+        "area": "start",
+        "orbitPortal": true
+      }
+    },
+    {
+      "id": "castle_portal",
+      "kind": "zone",
+      "label": "Castle Mist",
+      "x": 8,
+      "z": 14.2,
+      "meta": {
+        "zone": "castle",
+        "area": "start"
+      }
+    },
+    {
+      "id": "pvp_portal",
+      "kind": "zone",
+      "label": "Orb Courtyard",
+      "x": 11.5,
+      "z": 12.8,
+      "meta": {
+        "zone": "pvp",
+        "area": "start"
+      }
+    },
+    {
+      "id": "mining_pit_entrance",
+      "kind": "zone",
+      "label": "Mining Pit",
+      "x": 9.6,
+      "z": 13.5,
+      "meta": {
+        "zone": "mining_pit",
+        "area": "start",
+        "miningPitPortal": true,
+        "requiredMining": 20
+      }
+    },
+    {
+      "id": "dungeon_portal",
+      "kind": "zone",
+      "label": "Crypt Gate",
+      "x": 5.5,
+      "z": 14.6,
+      "meta": {
+        "zone": "dungeon_crypt",
+        "area": "start"
+      }
+    },
+    {
+      "id": "maze_entrance",
+      "kind": "zone",
+      "label": "Twisted Maze",
+      "x": 14.8,
+      "z": 12.2,
+      "meta": {
+        "zone": "maze_cave",
+        "area": "start",
+        "orbitPortal": true
+      }
+    },
+    {
+      "id": "npc_bones_mobber",
+      "kind": "npc",
+      "label": "Bones the Mobber",
+      "x": 3.6,
+      "z": 4.2,
+      "meta": {
+        "npc": "bones",
+        "mobbingMaster": true,
+        "kaykitSkeleton": "SkeletonMage",
+        "model": "kaykit_skeleton_mage",
+        "area": "start",
+        "roam": true
+      }
+    },
+    {
+      "id": "chicken_1",
+      "kind": "enemy",
+      "label": "Chicken",
+      "x": -2.2,
+      "z": 2.4,
+      "meta": {
+        "hp": 4,
+        "xpAttack": 8,
+        "xpStr": 5,
+        "xpHp": 6,
+        "attackTicks": 8,
+        "maxHit": 1,
+        "element": "earth",
+        "model": "chicken",
+        "tint": 16118506,
+        "feather": "feather",
+        "roam": true,
+        "area": "start"
+      }
+    },
+    {
+      "id": "chicken_2",
+      "kind": "enemy",
+      "label": "Fire Chicken",
+      "x": 1.6,
+      "z": 1.8,
+      "meta": {
+        "hp": 4,
+        "xpAttack": 8,
+        "xpStr": 5,
+        "xpHp": 6,
+        "attackTicks": 8,
+        "maxHit": 1,
+        "element": "fire",
+        "model": "chicken",
+        "tint": 13911338,
+        "feather": "fire_feather",
+        "roam": true,
+        "area": "start"
+      }
+    },
+    {
+      "id": "chicken_3",
+      "kind": "enemy",
+      "label": "Earth Chicken",
+      "x": -0.8,
+      "z": -0.6,
+      "meta": {
+        "hp": 4,
+        "xpAttack": 8,
+        "xpStr": 5,
+        "xpHp": 6,
+        "attackTicks": 8,
+        "maxHit": 1,
+        "element": "earth",
+        "model": "chicken",
+        "tint": 4034365,
+        "feather": "earth_feather",
+        "roam": true,
+        "area": "start"
+      }
+    },
+    {
+      "id": "training_dummy",
+      "kind": "enemy",
+      "label": "Training Dummy",
+      "x": 3.8,
+      "z": -1.2,
+      "meta": {
+        "hp": 9999,
+        "xpAttack": 6,
+        "xpStr": 6,
+        "xpHp": 4,
+        "attackTicks": 99,
+        "maxHit": 0,
+        "model": "training_dummy",
+        "trainingDummy": true,
+        "infiniteHp": true,
+        "area": "start",
+        "noRoam": true
+      }
+    },
+    {
+      "id": "chicken_4",
+      "kind": "enemy",
+      "label": "Water Chicken",
+      "x": 2.4,
+      "z": 3.2,
+      "meta": {
+        "hp": 4,
+        "xpAttack": 8,
+        "xpStr": 5,
+        "xpHp": 6,
+        "attackTicks": 8,
+        "maxHit": 1,
+        "element": "water",
+        "model": "chicken",
+        "tint": 3829449,
+        "feather": "water_feather",
+        "roam": true,
+        "area": "start"
+      }
+    }
+  ]
+}

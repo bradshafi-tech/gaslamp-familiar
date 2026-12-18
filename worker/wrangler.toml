@@ -6,17 +6,34 @@ compatibility_flags = ["nodejs_compat"]
 [[d1_databases]]
 binding = "DB"
 database_name = "victorian-adventure"
-database_id = "03056c8f-17ca-4e1b-8ae7-5d1932deb03e"
+database_id = "b67c1f0c-a4db-4ddf-9f8a-c3266144ef80"
 migrations_dir = "migrations"
 
 [assets]
 directory = "../client/dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
-run_worker_first = ["/api/*"]
+# ads/robots must hit the worker first — SPA fallback was returning HTML for missing paths
+run_worker_first = ["/api/*", "/ads.txt", "/robots.txt"]
 
 [vars]
 JWT_ISSUER = "victorian-adventure"
+CF_ACCOUNT_ID = "c4262be8c165f8451ad3ceb557239da9"
+WORKER_NAME = "victorian-adventure"
 
 # Set via: wrangler secret put JWT_SECRET
 # Optional local: create .dev.vars with JWT_SECRET=dev-secret-change-me
+# For midnight / in-game Apply of staged client builds:
+#   wrangler secret put CF_API_TOKEN
+
+# Daily 00:00 GMT — promote any staged client build + refresh players
+[triggers]
+crons = ["0 0 * * *"]
+
+[[durable_objects.bindings]]
+name = "WORLD"
+class_name = "WorldRoom"
+
+[[migrations]]
+tag = "v1-world-room"
+new_sqlite_classes = ["WorldRoom"]

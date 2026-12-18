@@ -1,0 +1,25 @@
+name = "play-ai-games"
+main = "worker.js"
+compatibility_date = "2025-11-01"
+account_id = "c4262be8c165f8451ad3ceb557239da9"
+workers_dev = true
+
+[[kv_namespaces]]
+binding = "PLAYAI_COMMUNITY"
+id = "694b1df5659b4a7d82f8c66b31660b88"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+# Always hit the Worker first so we can 301 www→apex and inject ?game= SEO tags
+run_worker_first = true
+
+# Custom domains (zone must exist on Flawless Resistance)
+[[routes]]
+pattern = "playaigames.co.uk"
+custom_domain = true
+
+[[routes]]
+pattern = "www.playaigames.co.uk"
+custom_domain = true

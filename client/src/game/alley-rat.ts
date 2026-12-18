@@ -15,7 +15,8 @@ export function createAlleyRatMesh(tint = 0x5a5a62): THREE.Group {
     roughness: 0.9,
   });
   const pink = new THREE.MeshStandardMaterial({ color: 0xc48a8a, roughness: 0.75 });
-  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x1a1208, roughness: 0.35 });
+  const eyeWhite = new THREE.MeshStandardMaterial({ color: 0xf7f4ee, roughness: 0.4 });
+  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x140e08, roughness: 0.3 });
 
   const body = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), fur);
   body.scale.set(1.35, 0.85, 0.95);
@@ -41,9 +42,11 @@ export function createAlleyRatMesh(tint = 0x5a5a62): THREE.Group {
     ear.position.set(0.22, 0.54, side * 0.1);
     root.add(ear);
 
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), eyeMat);
-    eye.position.set(0.36, 0.44, side * 0.08);
-    root.add(eye);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), eyeWhite);
+    eye.position.set(0.39, 0.45, side * 0.07);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 6), eyeMat);
+    pupil.position.set(0.43, 0.45, side * 0.07);
+    root.add(eye, pupil);
 
     const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.16, 6), dark);
     fore.position.set(0.14, 0.1, side * 0.12);

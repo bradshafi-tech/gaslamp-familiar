@@ -1,0 +1,19 @@
+User-agent: *
+Allow: /
+Disallow: /studio.html
+Disallow: /api/
+Disallow: /tmp-
+
+User-agent: Mediapartners-Google
+Allow: /
+
+User-agent: AdsBot-Google
+Allow: /
+
+User-agent: AdsBot-Google-Mobile
+Allow: /
+
+User-agent: Googlebot
+Allow: /
+
+Sitemap: https://playaigames.co.uk/sitemap.xml

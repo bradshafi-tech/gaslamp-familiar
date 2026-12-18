@@ -173,6 +173,7 @@ import {
   shopAnimalById,
 } from "./content/shop-animals";
 import { World3D } from "./game/world3d";
+import { perfOverlayTick } from "./ui/perf-overlay";
 import {
   asHome,
   enterBookIsland,
@@ -10814,12 +10815,16 @@ async function enterWorldInner(u: AuthUser, save: CharacterSave) {
   const grantedOrbits = grantRussellRareOrbitPets(save, u.username);
   state = new GameState(save, pushLog);
   // Auto-assign recommended graphics for this device on login.
-  // v10: reset to Auto→Low after a bad High push (hub lag / long load).
+  // v15: re-assert Auto after the potato-render / flat-tree emergency cuts + 30fps cap removal.
   {
     try {
-      if (!localStorage.getItem("va_gq_auto_v11")) {
+      if (!localStorage.getItem("va_gq_auto_v15")) {
         state.save.graphicsQuality = "auto";
         state.save.fpsCap = "auto";
+        localStorage.setItem("va_gq_auto_v15", "1");
+        localStorage.setItem("va_gq_auto_v14", "1");
+        localStorage.setItem("va_gq_auto_v13", "1");
+        localStorage.setItem("va_gq_auto_v12", "1");
         localStorage.setItem("va_gq_auto_v11", "1");
         localStorage.setItem("va_gq_auto_v10", "1");
         localStorage.setItem("va_gq_auto_v9", "1");
@@ -11897,6 +11902,7 @@ async function enterWorldInner(u: AuthUser, save: CharacterSave) {
       lastFrameAt = now;
     }
     const dt = Math.min(0.05, (now - prev) / 1000);
+    perfOverlayTick(now, now - prev, world);
     prev = now;
     session?.update(dt);
     world?.update(dt);
@@ -11975,9 +11981,12 @@ async function enterWorldInner(u: AuthUser, save: CharacterSave) {
   migrateOffStarterTutorial();
   requestAnimationFrame(() => focusChatIfIdle());
 
-  // PWA / Add-to-Home-Screen preview (iOS Safari + Android Chrome)
+  // Old shell service worker cached every asset through a proxy — retire it (sw.js now self-unregisters).
   if ("serviceWorker" in navigator) {
-    void navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+    void navigator.serviceWorker
+      .getRegistrations()
+      .then((regs) => regs.forEach((r) => void r.unregister()))
+      .catch(() => undefined);
   }
 
   // Near scenery only under the curtain — far hub soft-streams after (full-hub login melted FPS).

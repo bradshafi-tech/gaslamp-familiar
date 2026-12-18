@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Choose game — Gaslamp &amp; the Orbs</title>
+    <style>
+      :root {
+        --ink: #f4f0e6;
+        --muted: #9aa3b2;
+        --gold: #c9a227;
+        --panel: rgba(12, 16, 22, 0.92);
+        --line: rgba(201, 162, 39, 0.4);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        font-family: "Segoe UI", "Source Sans 3", system-ui, sans-serif;
+        color: var(--ink);
+        background:
+          radial-gradient(ellipse 80% 60% at 50% 0%, rgba(201, 162, 39, 0.18), transparent 55%),
+          linear-gradient(160deg, #0c1016 0%, #1a1520 45%, #0a0e14 100%);
+      }
+      .wrap {
+        min-height: 100%;
+        display: grid;
+        place-items: center;
+        padding: 2rem 1rem;
+      }
+      .card {
+        width: min(560px, 100%);
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 1.6rem 1.5rem 1.4rem;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      }
+      h1 {
+        margin: 0 0 0.25rem;
+        font-family: Georgia, "Times New Roman", serif;
+        font-weight: 700;
+        font-size: 1.55rem;
+        letter-spacing: 0.02em;
+        color: var(--gold);
+      }
+      .sub {
+        margin: 0 0 1.25rem;
+        color: var(--muted);
+        font-size: 0.92rem;
+        line-height: 1.4;
+      }
+      .who {
+        margin: 0 0 1rem;
+        font-size: 0.85rem;
+        color: var(--muted);
+      }
+      .who strong {
+        color: var(--ink);
+      }
+      .picks {
+        display: grid;
+        gap: 0.75rem;
+      }
+      .pick {
+        text-align: left;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: rgba(0, 0, 0, 0.28);
+        color: var(--ink);
+        border-radius: 12px;
+        padding: 1rem 1.1rem;
+        cursor: pointer;
+        font: inherit;
+        transition: border-color 0.15s, background 0.15s;
+      }
+      .pick:hover,
+      .pick:focus-visible {
+        border-color: var(--gold);
+        background: rgba(201, 162, 39, 0.12);
+        outline: none;
+      }
+      .pick.last {
+        border-color: rgba(201, 162, 39, 0.55);
+        box-shadow: inset 0 0 0 1px rgba(201, 162, 39, 0.25);
+      }
+      .pick strong {
+        display: block;
+        font-size: 1.1rem;
+        color: var(--gold);
+        margin-bottom: 0.25rem;
+      }
+      .pick span {
+        display: block;
+        color: var(--muted);
+        font-size: 0.88rem;
+        line-height: 1.4;
+      }
+      .pick .badge {
+        display: inline-block;
+        margin-top: 0.45rem;
+        font-size: 0.72rem;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: #1a1408;
+        background: var(--gold);
+        padding: 0.15rem 0.45rem;
+        border-radius: 999px;
+      }
+      .foot {
+        margin-top: 1.1rem;
+        display: flex;
+        justify-content: space-between;
+        gap: 0.75rem;
+        align-items: center;
+        font-size: 0.78rem;
+        color: var(--muted);
+      }
+      .linkish {
+        border: 0;
+        background: transparent;
+        color: var(--gold);
+        cursor: pointer;
+        font: inherit;
+        text-decoration: underline;
+        padding: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="card">
+        <h1>Choose your game</h1>
+        <p class="sub">Same Gaslamp account. Pick Orbs 1 (classic) or Orbs 2 (third-person).</p>
+        <p class="who" id="who">Signed in</p>
+        <div class="picks">
+          <button type="button" class="pick" id="pick-orbs1" data-game="orbs1">
+            <strong>Orbs 1</strong>
+            <span>Classic click-to-move Gaslamp — hub, combat, housing, the full live world.</span>
+          </button>
+          <button type="button" class="pick" id="pick-orbs2" data-game="orbs2">
+            <strong>Orbs 2</strong>
+            <span>Third-person FPS hub — rock tempest, plate wear, archery &amp; magic on KayKit.</span>
+          </button>
+        </div>
+        <div class="foot">
+          <span>You can switch anytime from the Game menu.</span>
+          <button type="button" class="linkish" id="btn-logout">Log out</button>
+        </div>
+      </div>
+    </div>
+    <script>
+      (async () => {
+        const info = (await window.gaslampDesktop.getSession?.()) || {};
+        const who = document.getElementById("who");
+        if (info.username) who.innerHTML = `Signed in as <strong>${info.username}</strong>`;
+        const last = info.lastGame || "orbs2";
+        const lastBtn = document.querySelector(`[data-game="${last}"]`);
+        if (lastBtn) {
+          lastBtn.classList.add("last");
+          const badge = document.createElement("span");
+          badge.className = "badge";
+          badge.textContent = "Last played";
+          lastBtn.appendChild(badge);
+        }
+
+        document.querySelectorAll("[data-game]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            document.querySelectorAll("[data-game]").forEach((b) => (b.disabled = true));
+            await window.gaslampDesktop.playGame(btn.dataset.game);
+          });
+        });
+
+        document.getElementById("btn-logout").addEventListener("click", () => {
+          void window.gaslampDesktop.logout();
+        });
+      })();
+    </script>
+  </body>
+</html>

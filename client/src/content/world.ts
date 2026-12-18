@@ -442,6 +442,23 @@ export const WORLD_NODES: WorldNode[] = [
     z: 11.2,
     meta: { tree: "maple", log: "maple_logs", xp: 100, requiredWoodcutting: 40, maxChops: 10 },
   },
+  // Deadfall — one normal log then gone
+  {
+    id: "dead_1",
+    kind: "tree",
+    label: "Dead Tree",
+    x: -5.2,
+    z: 8.8,
+    meta: { tree: "dead", log: "tree_logs", xp: 15, maxChops: 1 },
+  },
+  {
+    id: "dead_2",
+    kind: "tree",
+    label: "Dead Tree",
+    x: -12.8,
+    z: 7.0,
+    meta: { tree: "dead", log: "tree_logs", xp: 15, maxChops: 1 },
+  },
 
   // Pond — minnow (1) / trout (10); rares 1/50. Cast from shore.
   {
@@ -1279,6 +1296,10 @@ export const FOREST_NODES: WorldNode[] = [
   { id: "f_map_3", kind: "tree", label: "Maple Tree", x: 7.5, z: 5, meta: { tree: "maple", log: "maple_logs", xp: 100, requiredWoodcutting: 40, maxChops: 10, area: "forest" } },
   { id: "f_map_4", kind: "tree", label: "Maple Tree", x: 4.5, z: 9, meta: { tree: "maple", log: "maple_logs", xp: 100, requiredWoodcutting: 40, maxChops: 10, area: "forest" } },
   { id: "f_map_5", kind: "tree", label: "Maple Tree", x: 2, z: 8, meta: { tree: "maple", log: "maple_logs", xp: 100, requiredWoodcutting: 40, maxChops: 10, area: "forest" } },
+  // Deadfall
+  { id: "f_dead_1", kind: "tree", label: "Dead Tree", x: -2.5, z: -4.5, meta: { tree: "dead", log: "tree_logs", xp: 15, maxChops: 1, area: "forest" } },
+  { id: "f_dead_2", kind: "tree", label: "Dead Tree", x: 1.5, z: 3.5, meta: { tree: "dead", log: "tree_logs", xp: 15, maxChops: 1, area: "forest" } },
+  { id: "f_dead_3", kind: "tree", label: "Dead Tree", x: 8.2, z: -2.0, meta: { tree: "dead", log: "tree_logs", xp: 15, maxChops: 1, area: "forest" } },
   // Forest orb trees + sparkle grass
   {
     id: "f_orb_1",
@@ -2646,8 +2667,23 @@ export const TOWN_BOUNDS = {
   maxZ: _TOWN_CZ + _TOWN_D / 2,
 };
 
+/**
+ * Playable rim Brad closed with collision discs (map-layout start.collisionDiscs).
+ * Cliff sits on this edge; ocean water extends outward.
+ */
+export const PLAYABLE_EDGE_BOUNDS = {
+  minX: -34.9,
+  maxX: 131.0,
+  minZ: -88.5,
+  maxZ: 51.8,
+};
+
 /** Fog band width outside TOWN_BOUNDS (visual “you can’t walk here”). */
 export const TOWN_FOG_BAND = 48;
+/** How far the outer ocean extends past the shoreline. */
+export const EDGE_OCEAN_BAND = 80;
+/** Slope drop from playable rim down to beach/ocean (metres). */
+export const EDGE_CLIFF_HEIGHT = 7;
 
 /**
  * Stable open-world draw distance for mobs/trees/décor (sticky hide beyond this;

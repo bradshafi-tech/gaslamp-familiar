@@ -1,0 +1,32 @@
+{
+  "source": "/models/characters/quaternius/anims/UAL1_Standard.glb",
+  "targetRig": "KayKit Rig_Medium (Mage.glb)",
+  "note": "KayKit MovementAdvanced already has Running_Strafe_Left/Right — UAL is polish only.",
+  "wantedClips": [
+    "Sprint_Loop",
+    "Roll",
+    "Spell_Simple_Enter",
+    "Spell_Simple_Idle_Loop",
+    "Spell_Simple_Exit",
+    "Spell_Simple_Shoot",
+    "Pistol_Aim_Neutral",
+    "Pistol_Aim_Up",
+    "Pistol_Aim_Down",
+    "Hit_Chest",
+    "Hit_Head",
+    "Death01",
+    "Jog_Fwd_Loop"
+  ],
+  "remapHints": {
+    "Sprint_Loop": "Running_A",
+    "Roll": "Dodge_Forward",
+    "Spell_Simple_Idle_Loop": "Ranged_Magic_Spellcasting",
+    "Spell_Simple_Shoot": "Ranged_Magic_Shoot",
+    "Pistol_Aim_Neutral": "Ranged_1H_Aiming",
+    "Hit_Chest": "Hit_A",
+    "Death01": "Death_A",
+    "Jog_Fwd_Loop": "Running_B"
+  },
+  "blenderScript": "play-thirdperson/scripts/retarget_ual_to_kaykit.py",
+  "output": "/models/characters/kaykit/animations/ual-retargeted.glb"
+}

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" role="img" aria-label="Swapped">
+  <rect width="320" height="180" fill="#0f1a14"/>
+  <defs>
+    <linearGradient id="sw" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3cb371"/>
+      <stop offset="100%" stop-color="#19a86a"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(118,34) scale(1.4)">
+    <path d="M30 4 L58 28 V62 H42 V44 H18 V62 H2 V28 Z" fill="url(#sw)"/>
+    <rect x="24" y="46" width="12" height="16" rx="1.5" fill="#f7fbf8"/>
+  </g>
+  <text x="160" y="152" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" fill="#e8f5ee">Swapped</text>
+</svg>

@@ -1,4 +1,4 @@
-# Gaslamp & Familiar
+# Gaslamp and the Orbs
 
 Solo-first Victorian-fantasy browser adventure (RS07-style click-to-walk) with Cloudflare auth + D1 cloud saves.
 

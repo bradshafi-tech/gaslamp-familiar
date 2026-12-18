@@ -1,0 +1,7 @@
+CREATE TABLE IF NOT EXISTS ratings (
+  user_id TEXT PRIMARY KEY,
+  stars INTEGER NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);

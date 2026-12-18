@@ -6,12 +6,20 @@ const TEST_USERNAME = "russell";
 const TEST_EMAIL = "russell@test.local";
 const TEST_PASSWORD = "test1234";
 
+/** Skip the SELECT after we've confirmed the seed user exists in this isolate. */
+let seedChecked = false;
+
 export async function ensureSeedAccount(db: D1Database): Promise<void> {
+  if (seedChecked) return;
+
   const existing = await db
     .prepare("SELECT id FROM users WHERE username = ? COLLATE NOCASE")
     .bind(TEST_USERNAME)
     .first<{ id: string }>();
-  if (existing) return;
+  if (existing) {
+    seedChecked = true;
+    return;
+  }
 
   const id = randomId();
   const { hash, salt } = await hashPassword(TEST_PASSWORD);
@@ -28,4 +36,5 @@ export async function ensureSeedAccount(db: D1Database): Promise<void> {
     .prepare("INSERT INTO characters (user_id, save_json, updated_at) VALUES (?, ?, ?)")
     .bind(id, JSON.stringify(save), now)
     .run();
+  seedChecked = true;
 }

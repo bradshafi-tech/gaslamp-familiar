@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { PET_SPECIES } from "../content/pets";
+import { makeDragonInstance } from "./dragon";
 
 /** Poly Pizza CC0 models mapped onto the existing pet ladder. */
 export const PET_MODEL_FILES: Record<string, { file: string; scale: number }> = {
@@ -12,7 +13,6 @@ export const PET_MODEL_FILES: Record<string, { file: string; scale: number }> = 
   cobble_crow: { file: "kzpT6fNmM5.glb", scale: 0.24 }, // Enemy Flying
   mist_hare: { file: "1YE8U35HXsI.glb", scale: 0.3 }, // Chicken (ground critter stand-in)
   understreet_wisp: { file: "ypEYhCImAB.glb", scale: 0.22 }, // Fish
-  dwarf_dragon: { file: "LlwD0QNUPj.glb", scale: 0.18 }, // Dragon Evolved
 };
 
 const cache = new Map<string, THREE.Object3D>();
@@ -20,6 +20,13 @@ const cache = new Map<string, THREE.Object3D>();
 export function loadPetModel(speciesId: string, colorHex?: number): THREE.Group {
   const g = new THREE.Group();
   g.name = `Pet_${speciesId}`;
+  // Drake uses the spiky purple orb (not the old blob GLB)
+  if (speciesId === "dwarf_dragon") {
+    const orb = makeDragonInstance(0.55, colorHex ?? PET_SPECIES[speciesId]?.color ?? 0x6b3fa0);
+    g.add(orb);
+    g.userData.tickSmoke = orb.userData.tickSmoke;
+    return g;
+  }
   const conf = PET_MODEL_FILES[speciesId];
   const fallback = new THREE.Mesh(
     new THREE.SphereGeometry(0.22, 12, 12),

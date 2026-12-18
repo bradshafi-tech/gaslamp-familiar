@@ -1,0 +1,13 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1a2436"/>
+      <stop offset="100%" stop-color="#2a9b88"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#g)"/>
+  <circle cx="620" cy="140" r="120" fill="#fff8ef" opacity="0.12"/>
+  <circle cx="160" cy="380" r="90" fill="#0b1220" opacity="0.25"/>
+  <text x="48" y="250" fill="#fff8ef" font-family="Segoe UI, sans-serif" font-size="42" font-weight="700">Roadster City</text>
+  <text x="48" y="300" fill="#fff8ef" opacity="0.75" font-family="Segoe UI, sans-serif" font-size="22">AI-made · live online</text>
+</svg>

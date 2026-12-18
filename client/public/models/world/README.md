@@ -6,10 +6,11 @@ Put **enhanced** open-world meshes here. Characters / mobs stay elsewhere.
 
 | File | Used for |
 |------|----------|
-| `tree_basic.glb` | Normal choppable tree |
-| `tree_oak.glb` | Oak |
-| `tree_willow.glb` | Willow |
-| `tree_maple.glb` | Maple |
+| `tree.glb` | VGE estate oak — all tiers (tree/oak/willow/maple via tint) |
+| `tree_basic.glb` | (optional) Normal choppable override |
+| `tree_oak.glb` | (optional) Oak override |
+| `tree_willow.glb` | (optional) Willow override |
+| `tree_maple.glb` | (optional) Maple override |
 | `rock_a.glb` / `rock_b.glb` | Scatter + catalog |
 | `bush_a.glb` | Scatter bushes |
 | `grass_clump.glb` | Ground tufts |

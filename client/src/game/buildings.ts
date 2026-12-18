@@ -12,37 +12,37 @@ export type PlacedBuilding = {
   stripRoof?: boolean;
 };
 
-/** Poly Pizza Quaternius buildings that downloaded cleanly (CC0 via KivLoft mirror). */
+/**
+ * Decorative buildings only — kept clear of forge / craft / cook / bank interactables.
+ * Workshop lives open-air on the west plaza; do not place meshes on (-11..-8, -4..-1).
+ */
+/** Always placed even when the full town GLB loads — chest sits at the door. */
+export const BANK_HUT: PlacedBuilding = {
+  url: "/models/buildings/house-b.glb",
+  x: 8.8,
+  z: -7.4,
+  scale: 0.9,
+  rotY: -0.15,
+  stripRoof: true,
+};
+
+/** South/west plaza backdrops only — no NE graveyard junk or east castle-looking packs. */
 export const POLY_BUILDINGS: PlacedBuilding[] = [
-  { url: "/models/buildings/hut.glb", x: 9, z: -6, scale: 1.1, rotY: 0.4, stripRoof: true },
-  { url: "/models/buildings/small-farm.glb", x: -12, z: 2, scale: 0.9, rotY: -0.3, stripRoof: true },
-  { url: "/models/buildings/farm-a.glb", x: -14, z: -5, scale: 0.75, rotY: 0.2, stripRoof: true },
-  { url: "/models/buildings/farm-b.glb", x: 12, z: 6, scale: 0.7, rotY: -0.5, stripRoof: true },
-  { url: "/models/buildings/house-a.glb", x: 4, z: -8, scale: 0.85, rotY: 0.1, stripRoof: true },
-  { url: "/models/buildings/house-b.glb", x: -6, z: -9, scale: 0.8, rotY: 0.6, stripRoof: true },
-  { url: "/models/buildings/houses.glb", x: 14, z: -2, scale: 0.55, rotY: -0.2, stripRoof: true },
-  { url: "/models/buildings/fantasy-house.glb", x: -3, z: 8, scale: 0.65, rotY: 0.35, stripRoof: true },
-  { url: "/models/buildings/watch-tower.glb", x: -16, z: 12, scale: 0.9, rotY: 0, stripRoof: true },
-  { url: "/models/buildings/stone-wall-towers.glb", x: 2, z: 14, scale: 0.7, rotY: 0.15, stripRoof: true },
+  // Market backdrops (south of stalls)
+  { url: "/models/buildings/house-a.glb", x: -2.8, z: -9.0, scale: 0.7, rotY: 0.05, stripRoof: true },
+  { url: "/models/buildings/farm-a.glb", x: 0.6, z: -9.0, scale: 0.5, rotY: 0.1, stripRoof: true },
+  { url: "/models/buildings/small-farm.glb", x: 4.0, z: -9.0, scale: 0.55, rotY: -0.1, stripRoof: true },
+  { url: "/models/buildings/farm-a.glb", x: -6.4, z: -8.8, scale: 0.5, rotY: 0.2, stripRoof: true },
+  BANK_HUT,
+  // Quest hall backdrop (further west of Mabel, not over workshop)
+  { url: "/models/buildings/fantasy-house.glb", x: -13.5, z: -5.5, scale: 0.65, rotY: 0.35, stripRoof: true },
 ];
 
-/** Kenney Graveyard Kit props (CC0) — no roof meshes. */
-export const KENNEY_PROPS: PlacedBuilding[] = [
-  { url: "/models/kenney/crypt.glb", x: -10, z: 16, scale: 1.2, rotY: 0.2 },
-  { url: "/models/kenney/crypt-small.glb", x: -8, z: 18, scale: 1.1 },
-  { url: "/models/kenney/brick-wall.glb", x: -12, z: 14, scale: 1.4, rotY: 0.1 },
-  { url: "/models/kenney/brick-wall.glb", x: -7, z: 14, scale: 1.4, rotY: 0.1 },
-  { url: "/models/kenney/iron-fence.glb", x: -14, z: 15, scale: 1.3, rotY: Math.PI / 2 },
-  { url: "/models/kenney/iron-fence-border-gate.glb", x: -11, z: 13.5, scale: 1.2 },
-  { url: "/models/kenney/grave.glb", x: -9, z: 17, scale: 1.1 },
-  { url: "/models/kenney/gravestone-cross.glb", x: -8.2, z: 17.5, scale: 1.1 },
-  { url: "/models/kenney/gravestone-bevel.glb", x: -9.6, z: 17.8, scale: 1.1 },
-  { url: "/models/kenney/bench.glb", x: -10.5, z: 15.2, scale: 1.1, rotY: 0.4 },
-  { url: "/models/kenney/lightpost-single.glb", x: -11.5, z: 14.2, scale: 1.15 },
-  { url: "/models/kenney/pine.glb", x: -15, z: 17, scale: 1.3 },
-  { url: "/models/kenney/pine.glb", x: -6, z: 19, scale: 1.1 },
-  { url: "/models/kenney/column-large.glb", x: -13, z: 18, scale: 1.0 },
-];
+/**
+ * Kenney Graveyard Kit — parked. Those GLBs often load untextured (white walls/pines)
+ * and cluttered the NE spawn. Re-enable only after textures are verified.
+ */
+export const KENNEY_PROPS: PlacedBuilding[] = [];
 
 function placeLoaded(scene: THREE.Object3D, place: PlacedBuilding): THREE.Group {
   const root = new THREE.Group();

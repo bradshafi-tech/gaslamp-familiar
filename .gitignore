@@ -12,3 +12,13 @@ worker/dist
 *.tsbuildinfo
 .mf
 playwright-core
+
+# Local scratch / download caches (not needed on other machines)
+_asset_tmp/
+_incoming_assets/
+
+# Local DB dumps / one-off backups
+worker/live-backup.sql
+worker/old-world1-backup.json
+*.sql.bak
+

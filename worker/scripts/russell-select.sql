@@ -1,0 +1,1 @@
+SELECT save_json FROM characters WHERE user_id='744763188ab91d51c7d72bdcfe0c2e3e';

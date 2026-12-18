@@ -1,0 +1,56 @@
+{
+  "name": "gaslamp2-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Desktop client for Gaslamp & the Orbs — pick Orbs 1 or Orbs 2",
+  "author": "Gaslamp & the Orbs",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "start:local": "electron . --local",
+    "dist": "electron-builder --win",
+    "dist:dir": "electron-builder --win --dir"
+  },
+  "build": {
+    "appId": "uk.co.gaslampandtheorbs.orbs2",
+    "productName": "Gaslamp & the Orbs",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "auth-api.cjs",
+      "login.html",
+      "pick.html",
+      "package.json"
+    ],
+    "win": {
+      "signAndEditExecutable": false,
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Gaslamp & the Orbs",
+      "artifactName": "GaslampOrbs-${version}-setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "GaslampOrbs-${version}-portable.${ext}"
+    }
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  }
+}

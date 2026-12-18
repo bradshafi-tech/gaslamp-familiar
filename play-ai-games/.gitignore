@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.stripe-setup-local.json
+.stripe-silver-local.json
+.stripe-live-local.json
+.stripe-50p-deals.json
+.brad-reset-local.json
+.brad-user-record.json
+.env
+.env.*
+!.env.example
+.wrangler/
+.dev.vars
+*.pem

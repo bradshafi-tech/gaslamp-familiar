@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gaslamp and the Orbs 2 — WASD Hub</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas"></canvas>
+      <div id="crosshair" hidden>+</div>
+      <div id="hud" hidden>
+        <div id="hud-name"></div>
+        <div id="hud-prompt"></div>
+        <div id="hud-toast"></div>
+        <div id="hotbar"></div>
+        <div id="spell-cd" hidden>Rock Tempest</div>
+      </div>
+      <div id="auth-menu" class="overlay"></div>
+      <div id="char-create" class="overlay" hidden></div>
+      <div id="pause-menu" class="overlay" hidden></div>
+      <div id="click-to-play" class="overlay" hidden aria-hidden="true">
+        <div class="panel">
+          <h1>Gaslamp &amp; the Orbs 2</h1>
+          <p>Click the world to look around</p>
+          <button type="button" class="primary" id="btn-enter">Click to play</button>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

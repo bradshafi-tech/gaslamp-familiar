@@ -121,6 +121,14 @@ export type GraphicsProfile = {
   propCullScale: number;
   renderScale: number;
   liteHubTicks: boolean;
+  /** Skip weather particle clouds (sky/ambience still apply). */
+  weatherParticles: boolean;
+  /** Max simultaneous PointLights (constant count — changing it recompiles every lit shader). */
+  maxPointLights: number;
+  /** Sticky leave multiplier for décor/trees (lower = fewer lingering draws). */
+  decorExitScale: number;
+  /** Sticky leave multiplier for mobs. */
+  mobExitScale: number;
 };
 
 let livePref: GraphicsQuality = readLsQuality() ?? "auto";
@@ -134,7 +142,7 @@ export function beginRemoteCapSoftStart(ms = 8000) {
 
 export function effectiveRemoteCap(pref: GraphicsQuality = livePref): number {
   const base = Math.max(1, graphicsProfile(pref).remoteCap);
-  if (performance.now() < remoteCapSoftUntil) return Math.min(base, 2);
+  if (performance.now() < remoteCapSoftUntil) return Math.min(base, 1);
   return base;
 }
 
@@ -159,8 +167,9 @@ export function getFpsCapPref(): FpsCapPref {
 export function defaultFpsForAuto(pref: GraphicsQuality = livePref): number {
   const mobile = isMobileDevice();
   const tier = effectiveGraphicsTier(pref);
-  if (mobile) return 30;
-  if (tier === "low") return 30;
+  // 30fps caps read as "constant lag" even on good machines — 60 on phones, display-rate on desktop.
+  if (mobile) return 60;
+  if (tier === "low") return 0;
   return 40;
 }
 
@@ -170,56 +179,66 @@ export function graphicsProfile(pref: GraphicsQuality = livePref): GraphicsProfi
   const dpr = typeof devicePixelRatio === "number" && devicePixelRatio > 0 ? devicePixelRatio : 1;
   const autoFps = defaultFpsForAuto(pref);
   let maxFps = liveFpsCap === "auto" ? autoFps : liveFpsCap;
-  if (mobile && liveFpsCap === "auto") maxFps = 30;
+  // Battery Saver on a high-refresh panel: cap at 60 rather than 30 (30 felt like permanent lag)
+  if (tier === "low" && liveFpsCap === 0 && mobile) maxFps = 60;
 
   if (tier === "low") {
-    // Smooth hub path — OSRS-feel: low fill-rate, few remotes, cheap materials (see prop-loader).
+    // Keep weather FX visible — thinned counts (particleScale + caps), not hard-disabled.
+    // Desktop Low still gets a small shadow map; phones stay shadow-off for heat/FPS.
     return {
       tier,
       antialias: false,
       powerPreference: mobile ? "low-power" : "high-performance",
       worldDpr: 1,
       overlayDpr: 1,
-      drawDistScale: mobile ? 0.82 : 0.9,
-      cameraFarScale: mobile ? 0.85 : 0.9,
+      drawDistScale: mobile ? 0.82 : 0.92,
+      cameraFarScale: mobile ? 0.85 : 0.95,
       fogFarScale: 1,
-      particleScale: mobile ? 0.06 : 0.08,
+      particleScale: mobile ? 0.4 : 0.55,
       ambientOrbBudget: mobile ? 1 : 2,
-      presenceMs: mobile ? 1800 : 2000,
-      hudMs: mobile ? 1600 : 1500,
-      minimapMs: mobile ? 480 : 420,
-      chatPollMs: mobile ? 7000 : 14_000,
-      shadowMapEnabled: false,
+      presenceMs: mobile ? 2000 : 1800,
+      hudMs: mobile ? 1600 : 1400,
+      minimapMs: mobile ? 480 : 400,
+      chatPollMs: mobile ? 8000 : 12_000,
+      shadowMapEnabled: !mobile,
       shadowMapSize: 512,
       maxFps,
-      remoteCap: 2,
-      propCullScale: mobile ? 0.82 : 0.9,
-      renderScale: mobile ? 0.65 : 0.74,
+      remoteCap: mobile ? 1 : 2,
+      propCullScale: mobile ? 0.85 : 0.92,
+      renderScale: 1,
       liteHubTicks: true,
+      weatherParticles: true,
+      maxPointLights: mobile ? 2 : 3,
+      decorExitScale: mobile ? 2.2 : 2.8,
+      mobExitScale: mobile ? 2.0 : 2.4,
     };
   }
 
   return {
     tier,
-    antialias: true,
+    antialias: !mobile,
     powerPreference: mobile ? "low-power" : "high-performance",
-    worldDpr: mobile ? 1 : Math.min(dpr, 1.35),
-    overlayDpr: mobile ? 1 : Math.min(dpr, 1.35),
-    drawDistScale: 1,
-    cameraFarScale: mobile ? 0.9 : 1,
+    worldDpr: mobile ? 1 : Math.min(dpr, 1.25),
+    overlayDpr: mobile ? 1 : Math.min(dpr, 1.25),
+    drawDistScale: mobile ? 0.85 : 1,
+    cameraFarScale: mobile ? 0.85 : 1,
     fogFarScale: 1,
-    particleScale: mobile ? 0.14 : 0.2,
-    ambientOrbBudget: mobile ? 4 : 8,
-    presenceMs: mobile ? 1200 : 1000,
-    hudMs: mobile ? 1100 : 850,
-    minimapMs: mobile ? 300 : 240,
-    chatPollMs: mobile ? 5000 : 10_000,
-    shadowMapEnabled: false,
-    shadowMapSize: 512,
-    maxFps: mobile && liveFpsCap === "auto" ? 30 : maxFps,
-    remoteCap: mobile ? 3 : 5,
-    propCullScale: 1,
-    renderScale: mobile ? 0.85 : 0.92,
+    particleScale: mobile ? 0.55 : 0.85,
+    ambientOrbBudget: mobile ? 2 : 6,
+    presenceMs: mobile ? 1400 : 1000,
+    hudMs: mobile ? 1200 : 850,
+    minimapMs: mobile ? 360 : 240,
+    chatPollMs: mobile ? 6000 : 10_000,
+    shadowMapEnabled: true,
+    shadowMapSize: mobile ? 1024 : 2048,
+    maxFps,
+    remoteCap: mobile ? 2 : 4,
+    propCullScale: mobile ? 0.9 : 1,
+    renderScale: 1,
     liteHubTicks: true,
+    weatherParticles: true,
+    maxPointLights: mobile ? 3 : 6,
+    decorExitScale: mobile ? 2.2 : 2.8,
+    mobExitScale: mobile ? 2.0 : 2.4,
   };
 }
