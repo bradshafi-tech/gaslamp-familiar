@@ -378,6 +378,19 @@ const INTERACT_REACH = 1;
 /** Magic / archery engage distance (world units). */
 const DISTANCE_REACH = 9;
 
+/**
+ * Bumped on every Object3D.add anywhere — the light budget only re-walks the
+ * (10k+ node) scene for PointLights after something was parented.
+ */
+let sceneGraphEpoch = 0;
+{
+  const add = THREE.Object3D.prototype.add;
+  THREE.Object3D.prototype.add = function (this: THREE.Object3D, ...objects: THREE.Object3D[]) {
+    sceneGraphEpoch++;
+    return add.apply(this, objects);
+  };
+}
+
 /** Cached shop-stall / cookstove albedo maps (richer surfaces, same blocky language). */
 let shopWoodAlbedo: THREE.CanvasTexture | null = null;
 let shopClothWarm: THREE.CanvasTexture | null = null;
@@ -15535,6 +15548,19 @@ export class World3D {
   private lightBudgetCache: THREE.PointLight[] = [];
   private lightBudgetDummies: THREE.PointLight[] = [];
   private lightBudgetRestore: THREE.PointLight[] = [];
+  private lightBudgetEpoch = -1;
+  private shadowFrame = 0;
+
+  /**
+   * The shadow pass re-walks the whole scene on the CPU every time it renders. Casters are only
+   * characters, so refreshing the map every other frame is invisible — the shadow matrix is stored
+   * with the map, so receivers stay aligned to the frame it was drawn in.
+   */
+  private scheduleShadowUpdate() {
+    const sm = this.renderer.shadowMap;
+    sm.autoUpdate = false;
+    sm.needsUpdate = (this.shadowFrame++ & 1) === 0;
+  }
 
   /**
    * Every visible PointLight is evaluated per-pixel for every lit mesh, and ANY change in the number
@@ -15544,6 +15570,7 @@ export class World3D {
    */
   private renderWithLightBudget() {
     const budget = Math.max(0, graphicsProfile().maxPointLights);
+    this.scheduleShadowUpdate();
     if (this.perfFlags.has("budgetoff")) {
       this.renderer.render(this.scene, this.camera);
       return;
@@ -15559,8 +15586,9 @@ export class World3D {
         this.lightBudgetDummies.push(d);
       }
     }
-    {
-      // Every frame: flash/impact lights spawn mid-fight and would otherwise slip past the budget.
+    if (this.lightBudgetEpoch !== sceneGraphEpoch) {
+      // Flash/impact lights spawn mid-fight and would otherwise slip past the budget.
+      this.lightBudgetEpoch = sceneGraphEpoch;
       const list = this.lightBudgetCache;
       list.length = 0;
       this.scene.traverse((o) => {
@@ -15575,13 +15603,13 @@ export class World3D {
     for (const l of this.lightBudgetCache) {
       if (!l.visible) continue;
       let vis = true;
+      let root: THREE.Object3D = l;
       for (let p = l.parent; p; p = p.parent) {
-        if (!p.visible) {
-          vis = false;
-          break;
-        }
+        if (!p.visible) vis = false;
+        root = p;
       }
-      if (!vis) continue; // already not rendered
+      // Cached lights may have been removed since the last walk.
+      if (!vis || root !== this.scene) continue;
       const e = l.matrixWorld.elements;
       const dist = Math.hypot((e[12] ?? 0) - px, (e[14] ?? 0) - pz);
       const range = l.distance > 0 ? l.distance : 12;
